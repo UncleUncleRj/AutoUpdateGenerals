@@ -1,0 +1,26 @@
+[
+  {
+    "name": "weekly-2026-12-18",
+    "commit": {
+      "sha": "487357021b473bf62ee74a0e520563d074d900b4"
+    }
+  },
+  {
+    "name": "weekly-2026-12-12",
+    "commit": {
+      "sha": "da632dab3d71924d9fd8b75f22c404bc8d4f04d4"
+    }
+  },
+  {
+    "name": "weekly-2026-12-11",
+    "commit": {
+      "sha": "47efd7846565904e6c9ae297ee60327fe2877258"
+    }
+  },
+  {
+    "name": "weekly-2026-11-20",
+    "commit": {
+      "sha": "1f876ba4bf6e582a6d50e37b6ebc715f2a573137"
+    }
+  }
+]

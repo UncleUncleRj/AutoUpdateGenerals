@@ -1,0 +1,77 @@
+[
+  {
+    "tag_name": "weekly-2026-12-18",
+    "name": "weekly-2026-12-18",
+    "draft": false,
+    "prerelease": false,
+    "created_at": "2026-12-17T16:59:38Z",
+    "published_at": "2026-12-18T15:36:28Z",
+    "body": "### Changelog\n- (trimmed for the test fixture)",
+    "assets": [
+      {
+        "name": "generals-weekly-2026-12-18.zip",
+        "size": 31525947,
+        "digest": "sha256:0256850d4a2b9db7069e5e490d265280122dcf70d7b0757291fc6d17d261e97a",
+        "content_type": "application/zip",
+        "browser_download_url": "https://github.com/TheSuperHackers/GeneralsGameCode/releases/download/weekly-2026-12-18/generals-weekly-2026-12-18.zip"
+      },
+      {
+        "name": "generalszh-weekly-2026-12-18.zip",
+        "size": 33312759,
+        "digest": "sha256:9c417f16712355e63989b0c5d16a85f90fe1551f2f7e5d2dae8834c67449478a",
+        "content_type": "application/zip",
+        "browser_download_url": "https://github.com/TheSuperHackers/GeneralsGameCode/releases/download/weekly-2026-12-18/generalszh-weekly-2026-12-18.zip"
+      }
+    ]
+  },
+  {
+    "tag_name": "weekly-2026-12-11",
+    "name": "weekly-2026-12-11",
+    "draft": false,
+    "prerelease": false,
+    "created_at": "2026-12-10T22:50:26Z",
+    "published_at": "2026-12-11T18:42:06Z",
+    "body": "### Changelog\n- (trimmed for the test fixture)",
+    "assets": [
+      {
+        "name": "generals-weekly-2026-12-11.zip",
+        "size": 31490096,
+        "digest": "sha256:436fb80855a6d61185b816bc3450c2101df3f4b87026c216f73d74a0e532edb2",
+        "content_type": "application/zip",
+        "browser_download_url": "https://github.com/TheSuperHackers/GeneralsGameCode/releases/download/weekly-2026-12-11/generals-weekly-2026-12-11.zip"
+      },
+      {
+        "name": "generalszh-weekly-2026-12-11.zip",
+        "size": 33276202,
+        "digest": "sha256:d2488989f11203c2e708ac427c4516f7eb62edd1ff730a932106adb09cb7c85b",
+        "content_type": "application/zip",
+        "browser_download_url": "https://github.com/TheSuperHackers/GeneralsGameCode/releases/download/weekly-2026-12-11/generalszh-weekly-2026-12-11.zip"
+      }
+    ]
+  },
+  {
+    "tag_name": "weekly-2026-12-04",
+    "name": "weekly-2026-12-04",
+    "draft": false,
+    "prerelease": false,
+    "created_at": "2026-12-04T06:23:52Z",
+    "published_at": "2026-12-04T17:38:25Z",
+    "body": "### Changelog\n- (trimmed for the test fixture)",
+    "assets": [
+      {
+        "name": "generals-weekly-2026-12-04.zip",
+        "size": 31490298,
+        "digest": "sha256:345b2d472cc04583fc90a5f395a2540d5c7d86f97afd0539eafff10b5d34b586",
+        "content_type": "application/zip",
+        "browser_download_url": "https://github.com/TheSuperHackers/GeneralsGameCode/releases/download/weekly-2026-12-04/generals-weekly-2026-12-04.zip"
+      },
+      {
+        "name": "generalszh-weekly-2026-12-04.zip",
+        "size": 33275671,
+        "digest": "sha256:6c07d1ceede65a4156bdbd4a1b48d2e37cb45545fae56d5d0709983178e44179",
+        "content_type": "application/zip",
+        "browser_download_url": "https://github.com/TheSuperHackers/GeneralsGameCode/releases/download/weekly-2026-12-04/generalszh-weekly-2026-12-04.zip"
+      }
+    ]
+  }
+]

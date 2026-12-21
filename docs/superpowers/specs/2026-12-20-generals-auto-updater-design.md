@@ -1,0 +1,334 @@
+# Generals Auto-Updater: design
+
+Date: 2026-12-20. Status: approved by the owner on 2026-12-20, with the layout change, the Re-install button
+and the Uninstall button with its countdown confirmation.
+
+## Intent
+
+A small Windows desktop app that keeps the community builds of Command & Conquer: Generals and Zero Hour
+current. It reads which build is in each game folder, lists the releases of
+[TheSuperHackers/GeneralsGameCode](https://github.com/TheSuperHackers/GeneralsGameCode/releases), says when a
+newer one exists, and downloads and installs the chosen release on request, without freezing the window while
+it works. It can also remove the community build again and have Steam put the original files back.
+
+It is for one person's own machine: the owner of the two game installs.
+
+## Facts this design rests on
+
+All checked on 2026-12-20 against the live API and the owner's installs.
+
+- **Releases are weekly builds.** Tags look like `weekly-2026-12-18`; the release name equals the tag. There are
+  66, back to `weekly-2025-09-22`. None is a draft or pre-release.
+- **`GET /repos/TheSuperHackers/GeneralsGameCode/releases?per_page=100`** returns them newest first, about
+  500 KB. A release's `created_at` is the commit time of its tag; `published_at` is when the build was uploaded.
+- **Every release has exactly one zip per game:** `generals-<tag>.zip` (about 31 MB) and `generalszh-<tag>.zip`
+  (about 33 MB). Each asset entry carries `size`, `browser_download_url` and `digest` (`sha256:<hex>`).
+- **The zips are flat** (no folders) and hold 16 to 18 files: the game exe, tool exes, two DLLs, and a `.pdb` for
+  each. About 100 MB unpacked, most of it `.pdb` files. Only the newest zip was opened.
+- **A release adds files beside the retail game; it does not replace the retail exe.** The community game exe is
+  `generalsv.exe` for Generals and `generalszh.exe` for Zero Hour. Retail `Generals.exe` and `Game.dat` stay untouched.
+- **Each community exe embeds the commit it was built from:** the 40-character lowercase hex commit hash as ASCII,
+  then NUL padding (12 bytes in the samples), then the commit time as `YYYY-MM-DD HH:MM:SS +ZZZZ`.
+  Seen in the builds of weekly-2026-12-18 and weekly-2026-11-20 (offset 0x508790 in the newer `generalsv.exe`).
+  Not checked in older builds.
+- **That hash equals the commit the release tag points to.** `GET /repos/.../tags?per_page=100` returns tags with
+  their commit hashes (67 today, every release among them). `GET /repos/.../commits/<tag>` returns one tag's hash.
+- **Windows version info is not usable.** The 2026-12-18 exe has it (`1.7.601.1 4873570`); the 2026-11-20 exe has none.
+- **Registry holds the install folders** (32-bit view of `HKLM`, value `InstallPath`):
+  `SOFTWARE\Electronic Arts\EA Games\Generals` and
+  `SOFTWARE\Electronic Arts\EA Games\Command and Conquer Generals Zero Hour`.
+- **Telling the two games apart:** a Generals folder has `INI.big`; a Zero Hour folder has `INIZH.big`.
+- **Retail files in the owner's folders** (none of them is in a release zip today): `BINKW32.DLL`,
+  `BrowserEngine.dll`, `Game.dat`, `Generals.dat`, `Generals.exe`, `langdata.dat`, `mss32.dll`, `P2XDLL.DLL`,
+  `patchget.dat`, `patchw32.dll`, `steam_api.dll`, `WorldBuilder.exe`, and the `*.big` archives.
+- **The owner's Steam folders are writable without administrator rights.**
+- **Both installs are Steam installs.** A Steam game folder is `<library>\steamapps\common\<installdir>`, and
+  `<library>\steamapps\appmanifest_<appid>.acf` holds `"appid"` and `"installdir"` for it. Here: Generals is
+  app 2229870 (`Command and Conquer Generals`), Zero Hour is app 2732960 (`Command & Conquer Generals - Zero Hour`).
+- **`steam://validate/<appid>`** opens Steam and starts its integrity check for that app. The check restores
+  missing or changed game files and leaves extra files alone, which is why the community files are removed first.
+- **Community files in the current zips.** Both games: `DebugWindow.dll`, `ParticleEditor.dll`, `guiedit.exe`,
+  `imagepacker.exe`, `mapcachebuilder.exe`. Generals only: `generalsv.exe`, `W3DViewV.exe`, `WorldBuilderV.exe`.
+  Zero Hour only: `generalszh.exe`, `W3DViewZH.exe`, `WorldBuilderZH.exe`, `wdump.exe`. Each has a `.pdb` of the
+  same name. Older zips were not opened and may differ.
+- Unauthenticated GitHub API calls are limited to 60 an hour per IP address.
+
+## Goals
+
+- Show, per game, which build is installed: a release name, "Vanilla", or "Not Detected".
+- List the available releases, newest first, and say when one newer than the installed build exists.
+- Download and install the chosen release in the background, with progress shown inside the release box.
+- After installing, read the folder again and show what is really there.
+- Remove the community build on request and start Steam's integrity check.
+
+## Non-goals
+
+- Updating without a click, running in the tray, or checking on a schedule.
+- Updating the updater itself.
+- Launching the game or managing mods.
+- Backing up or rolling back files. (Going back to an older release is done by choosing it in the list.)
+- Waiting for Steam's integrity check to finish, or reporting its result. Steam shows that itself.
+- Restoring original files for a game that was not installed through Steam.
+- Asking for administrator rights. If a folder cannot be written, the app says so.
+- GitHub sign-in or tokens.
+
+## Anti-goals
+
+- Never write, move or delete a retail game file. Only files named in the release zip are written, and only
+  community files are deleted.
+- Never report what is installed from memory. The installed build is always read from the exe on disk.
+- Never install a download whose size or SHA-256 does not match what GitHub reported.
+
+## Approaches
+
+**How to tell which build is installed.** This is the decision the rest depends on.
+
+1. *Read the commit hash embedded in the exe* (chosen). Works for any build, including ones installed by hand or
+   by another tool. Needs no record of the app's own past actions. Costs a scan of a 6 MB file.
+2. *Read the Windows version info.* One API call, but older builds have none, including the ones installed today.
+3. *Remember what the app installed* (a marker file). Simple, but wrong the moment anyone copies files by hand,
+   and it cannot recognise an install the app did not make.
+
+**Which UI toolkit.**
+
+1. *WPF* (chosen). The release box that doubles as a progress bar is a restyled combo box: a green rectangle
+   under its text, in markup.
+2. *WinForms.* Lighter to start, but its combo box would have to be drawn by hand to show a fill behind the text.
+
+Both choices are the designer's call, not the owner's: the owner asked for "a lightweight C# Windows desktop
+application" and left the how open. The window layout below is the owner's.
+
+## Design
+
+### Projects
+
+| Project | Kind | Holds |
+|---|---|---|
+| `AutoUpdateGenerals.Core` | class library | everything below except the window; no UI references |
+| `AutoUpdateGenerals.App` | WPF app | the window and its two row view models |
+| `AutoUpdateGenerals.Tests` | xUnit | tests for Core |
+
+All three target `net10.0-windows` (the supported long-term release; its runtime is installed, and the installed
+.NET 11 SDK builds and tests it: checked). Core needs the Windows target for the registry. No third-party
+packages in Core or App.
+
+### Game definitions
+
+| | Generals | Zero Hour |
+|---|---|---|
+| Community exe | `generalsv.exe` | `generalszh.exe` |
+| Marker file | `INI.big` | `INIZH.big` |
+| Release asset | `generals-<tag>.zip` | `generalszh-<tag>.zip` |
+| Registry key | `…\EA Games\Generals` | `…\EA Games\Command and Conquer Generals Zero Hour` |
+
+### Detecting the installed build
+
+Given a folder and a game:
+
+| Folder contains | Result | Label |
+|---|---|---|
+| nothing, or no marker file for this game | NotDetected | "Not Detected" in red |
+| the other game's marker file only | NotDetected | "Not Detected" in red; status names the game found |
+| marker file, no community exe | Vanilla | "Vanilla" in green |
+| community exe with an embedded commit hash | Community build | release name in green |
+| community exe with no readable hash | Unknown build | "Unknown build" in green |
+
+The hash is found by scanning the exe bytes for 40 lowercase hex characters followed by 1 to 64 NUL bytes and
+then a timestamp in the form above. The timestamp requirement keeps a stray 40-character hex string from matching.
+The exe is read whole into memory for the scan. The registry is read through the 32-bit view explicitly, so the
+app can be built as a 64-bit program.
+
+The release name comes from matching the hash against the releases' hashes. A hash that matches none (a
+self-built build, or one older than the list) is shown as its first 7 characters plus the commit date, for
+example `1f876ba (2026-11-19)`. The same fallback is used when the release list could not be fetched.
+
+Known limit: if a release embeds the hash differently, or not at all, that build reads as "Unknown build".
+There is no second detection method.
+
+### Fetching the releases
+
+One fetch makes two API calls: `releases?per_page=100` and `tags?per_page=100`. Together they give, for each
+release, its tag, commit time, commit hash and the asset for each game. Requests send a generic `User-Agent` and
+nothing that identifies the owner. The two rows share one fetch when the window opens. Pressing Re-check always
+fetches again.
+
+Only the newest 100 releases are listed. A release whose tag is missing from the tag page has no hash yet; it is
+fetched with `commits/<tag>` when that release is about to be installed, because verification needs it.
+
+Failures (no network, rate limit, unexpected JSON) show in the row's status, leave the release box empty or as
+it was, and leave the detected version label alone: local detection does not depend on the network.
+
+### Is a newer release available
+
+Compare the installed build with the newest release that has an asset for the game:
+
+| Installed | Newer available |
+|---|---|
+| NotDetected | no |
+| Vanilla, or Unknown build | yes |
+| hash equals the newest release's | no ("Up to date") |
+| hash differs, embedded commit time later than the newest release's commit time | no ("Newer than latest release") |
+| hash differs otherwise | yes |
+
+### The release box
+
+A drop-down in each row listing every fetched release that has an asset for that game, newest at the top, by tag
+name. The entry for the installed build is marked "(installed)".
+
+- The newest release is selected when the list first loads, and again whenever a fetch finds a release newer than
+  the one that was at the top. Otherwise a re-check keeps the owner's selection.
+- When a newer release is available (table above), the newest entry is shown in bold, in the list and in the
+  closed box, and the line "New Version Available!" appears in green under the box. Otherwise nothing is bold
+  and the line is hidden.
+- While its row is downloading or installing, the box is locked and a green fill grows from its left edge behind
+  the text: once from 0 to 100% for the download, and again for the install. The text stays readable over the fill.
+- The box is also locked while checking and when no game is detected.
+
+### The action button
+
+It acts on the release selected in the box.
+
+| Selected release | Button |
+|---|---|
+| none, or no game detected | "Download", disabled |
+| is the installed build | "Re-install" |
+| its verified zip is already on disk | "Install" |
+| anything else | "Download" |
+
+"Download" only downloads; the button then becomes "Install", and a second click installs.
+
+"Re-install" does the whole job on one click: it downloads the zip (skipped if a verified one is on disk), then
+installs it and verifies, with no second click. The release box fills once for the download and again for the
+install. If the download fails, nothing is installed.
+
+Choosing an older release than the installed one is allowed: select it and press "Download", then "Install".
+There is no confirmation: only community files are replaced, and the newer release stays in the list.
+
+### Downloading
+
+To `%LocalAppData%\AutoUpdateGenerals\downloads\<tag>\<asset name>`, written as `<asset name>.part` and renamed
+when its size and SHA-256 match the release's. A mismatch deletes the file and reports an error. When it
+finishes, the button becomes "Install". A verified zip left from an earlier run counts as downloaded.
+A zip is deleted once its install has been verified. Leftover `.part` files are deleted at startup.
+
+### Installing
+
+1. If the selected release has no hash yet, fetch it. Stop if that fails.
+2. Unpack the zip to a new temporary folder. Entry names are reduced to their file name, so nothing can be
+   written outside that folder. If any entry has the name of a retail file (the list above, compared without
+   regard to case, plus any `*.big`), stop before writing anything and report the name.
+3. Check that the community game exe in the game folder can be opened for writing. If not, stop with
+   "Close the game and try again." Delete any `*.tmp` left in the game folder by an earlier interrupted install
+   whose name matches a zip entry.
+4. Copy each unpacked file into the game folder: write it as `<name>.tmp`, then rename over the target.
+5. Delete the temporary folder.
+6. Run detection again. If the hash equals the selected release's, the install is verified and the row is
+   refreshed. If not, the row shows "Install could not be verified" and the button offers "Install" again.
+7. Record the names of the files written, per game folder, in
+   `%LocalAppData%\AutoUpdateGenerals\installed-files.json`. Names add up across installs. Uninstall uses them.
+
+A failure part-way leaves a mix of old and new files. Step 6 reports that honestly and Install can be retried.
+An access-denied error says to run the app as administrator or pick a writable folder.
+
+### Uninstalling
+
+An "Uninstall" button at the right end of each row. It is enabled when a community exe is in the folder
+(a Community or Unknown build) and the row is not busy.
+
+There is no confirmation box. Pressing it changes its text to "Confirm? 3...", then "Confirm? 2...", then
+"Confirm? 1...", one second each, and then back to "Uninstall". Pressing it again while it counts down
+confirms; letting it run out does nothing. Anything that makes the row busy or disables the button ends the
+countdown. On confirming:
+
+1. Check that the community game exe can be opened for writing. If not, stop with "Close the game and try again."
+2. Work out which files to remove: the community file names for this game (the list in the facts above, with
+   their `.pdb` files) plus every name recorded for this folder by earlier installs. A name that is a retail
+   file, or that contains a path, is never removed.
+3. Delete each of those that exists, and any `<name>.tmp` beside it, clearing a read-only attribute first. The
+   community game exe is deleted last, so a failure part-way still shows as installed and Uninstall can be retried.
+4. Forget the names recorded for this folder.
+5. Run detection again. "Vanilla" means it worked. Anything else shows "Uninstall could not be verified" and
+   stops here.
+6. Find the Steam app id: the folder must be `...\steamapps\common\<name>`, and an `appmanifest_*.acf` in
+   that `steamapps` folder must name `<name>` as its `installdir`. If found, open `steam://validate/<appid>`
+   and show "Please wait for Steam to finish verifying files" (the owner's wording). If the folder is not a
+   Steam install, show "The mod has been removed, you will need to reinstall Vanilla files manually." If Steam cannot be started,
+   show "Removed, but Steam could not be started. Verify the game files in Steam yourself."
+
+The app does not wait for Steam. Downloaded zips are left alone. Uninstall shows no progress fill: it takes
+under a second.
+
+### Row status
+
+The status indicator is a small coloured dot with a short text, beside the Re-check button.
+
+| State | Dot | Text |
+|---|---|---|
+| Checking | grey | "Checking…" |
+| No game detected | red | "No game found" (or "This is a Zero Hour folder") |
+| Up to date | green | "Up to date" |
+| Newer than latest release | green | "Newer than latest release" |
+| Newer release available | amber | no text: "New Version Available!" under the release box says it |
+| Downloading | blue | "Downloading 62%" |
+| Downloaded | amber | "Ready to install" |
+| Installing | blue | "Installing 40%" |
+| Uninstalling | blue | "Uninstalling…" |
+| Uninstalled | amber | the Steam message from the section above, until the next check |
+| Error | red | the message |
+
+### Window
+
+Fixed height, wide, resizable in width only. One row per game, left to right: game name, folder location,
+Browse, release box, Re-check, status, detected version, action button, Uninstall.
+
+```
+┌ Generals Auto-Updater ───────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Generals   C:\…\Command and Conquer Generals  [Browse…] [ weekly-2026-12-18 (bold)    ▾] [Re-check] ●                   weekly-2026-11-20  [Download] [Uninstall] │
+│                                                          New Version Available!                                              │
+│ Zero Hour  C:\…\Generals - Zero Hour          [Browse…] [▓▓▓▓▓▓▓▓▓ weekly-2026-12-18  ▾] [Re-check] ● Downloading 62%   Vanilla            [Download] [Uninstall] │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- The folder location cannot be typed in. Only Browse changes it. A long path is shortened with an ellipsis and
+  shown in full in a tooltip. With no folder it reads "No folder selected".
+- Choosing a folder with Browse saves the path and re-checks that row.
+- Browse, Re-check and Uninstall are disabled while their row is downloading, installing or uninstalling.
+- The two rows work independently: one can download while the other installs.
+- Closing the window cancels any download and deletes its `.part` file. While a row is installing, the window
+  stays open until that install finishes (a few seconds), then closes.
+
+### Startup and settings
+
+Paths are kept in `%AppData%\AutoUpdateGenerals\settings.json`. At startup each row's folder is filled in from
+the saved path, or on first run from the registry key above, or left empty if the key is missing. Both rows then
+check themselves.
+
+The app accepts `--settings <file>` to use a different settings file. It exists so the app can be exercised
+against sandbox folders without touching the real game folders.
+
+### Tests
+
+Core is tested without the network or a real game folder:
+
+- hash extraction from byte arrays (found, absent, hex string with no timestamp, hash at the very end of the file)
+- folder detection against temporary folders (each row of the detection table)
+- release and tag JSON parsing from saved samples of the real responses, including a release with no tag match
+- the newer-available decision (each row of its table) and the action-button decision (each row of its table)
+- Re-install as one operation (downloads then installs; skips the download when a verified zip exists; installs
+  nothing when the download fails)
+- download verification through a stub HTTP handler (good, wrong size, wrong hash)
+- install against temporary folders (files copied, retail files untouched, locked exe reported, zip entry with a
+  path in its name flattened, zip entry with a retail file's name refused before anything is written)
+- uninstall against temporary folders (community and recorded files removed, retail and unrelated files
+  untouched, a recorded retail name or path ignored, locked exe reported with nothing removed, game exe last)
+- finding the Steam app id in a temporary `steamapps` layout, and the three Steam outcomes through a fake launcher
+
+The window itself is checked by running the app against the real folders.
+
+## Left to the builder
+
+- Class and file names inside each project, and how the view models are wired.
+- Exact colours, spacing and fonts, within the layout above.
+- How the combo box is restyled to carry the fill.
+- How progress is throttled so the window is not flooded with updates.
+- The wording of error messages not given here.
