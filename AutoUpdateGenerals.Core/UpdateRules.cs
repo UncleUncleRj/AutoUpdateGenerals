@@ -70,4 +70,29 @@ public static class UpdateRules
         Freshness.NewerThanLatest => "Newer than latest release",
         _ => "",
     };
+
+    /// <summary>The whole percent of a progress fraction, kept within 0 to 100.</summary>
+    public static int ProgressPercent(double fraction) => Math.Clamp((int)(fraction * 100), 0, 100);
+
+    public static string ProgressText(OperationProgress progress) =>
+        (progress.Phase == OperationPhase.Downloading ? "Downloading " : "Installing ")
+        + ProgressPercent(progress.Fraction) + "%";
+
+    /// <summary>The status after an install. <paramref name="freshness"/> is how the detected build now compares with the newest release.</summary>
+    public static (string Text, bool IsError) InstallStatus(InstallOutcome outcome, Freshness freshness) =>
+        outcome.Verified
+            ? (StatusText(outcome.Detected, freshness), false)
+            : ("Install could not be verified", true);
+
+    public static (string Text, bool IsError) UninstallStatus(UninstallOutcome outcome)
+    {
+        if (!outcome.Verified) return ("Uninstall could not be verified", true);
+
+        return outcome.Steam switch
+        {
+            SteamCheck.Started => ("Please wait for Steam to finish verifying files", false),
+            SteamCheck.Failed => ("Removed, but Steam could not be started. Verify the game files in Steam yourself.", true),
+            _ => ("The mod has been removed, you will need to reinstall Vanilla files manually.", false),
+        };
+    }
 }

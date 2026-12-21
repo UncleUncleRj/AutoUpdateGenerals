@@ -25,15 +25,17 @@ public sealed class MainViewModel
     public GameRowViewModel ZeroHour { get; }
 
     /// <summary>
-    /// Asks running downloads to stop. Returns true while any row still has an operation to finish, in which case
-    /// the window waits for <see cref="WhenIdleAsync"/> before closing.
+    /// Stops running downloads and refuses new operations on both rows. Returns true while any row still has an
+    /// operation to finish, in which case the window waits before closing.
     /// </summary>
     public bool BeginShutdown()
     {
-        Generals.CancelDownload();
-        ZeroHour.CancelDownload();
-        return Generals.IsOperationRunning || ZeroHour.IsOperationRunning;
+        Generals.BeginShutdown();
+        ZeroHour.BeginShutdown();
+        return IsAnyOperationRunning;
     }
+
+    public bool IsAnyOperationRunning => Generals.IsOperationRunning || ZeroHour.IsOperationRunning;
 
     public Task WhenIdleAsync() => Task.WhenAll(Generals.WhenIdleAsync(), ZeroHour.WhenIdleAsync());
 

@@ -117,4 +117,53 @@ public class UpdateRulesTests
         Assert.Equal(["weekly-a", "weekly-2026-12-18"], UpdateRules.ForGame(all, GameKind.Generals).Select(r => r.Tag));
         Assert.Equal(["weekly-2026-12-18", "weekly-b"], UpdateRules.ForGame(all, GameKind.ZeroHour).Select(r => r.Tag));
     }
+
+    [Theory]
+    [InlineData(OperationPhase.Downloading, 0.0, "Downloading 0%")]
+    [InlineData(OperationPhase.Downloading, 0.62, "Downloading 62%")]
+    [InlineData(OperationPhase.Downloading, 0.629, "Downloading 62%")]
+    [InlineData(OperationPhase.Installing, 0.4, "Installing 40%")]
+    [InlineData(OperationPhase.Installing, 1.0, "Installing 100%")]
+    [InlineData(OperationPhase.Installing, 1.5, "Installing 100%")]
+    [InlineData(OperationPhase.Downloading, -0.2, "Downloading 0%")]
+    public void ProgressText_shows_the_whole_percent_of_the_phase(OperationPhase phase, double fraction, string expected) =>
+        Assert.Equal(expected, UpdateRules.ProgressText(new OperationProgress(phase, fraction)));
+
+    [Theory]
+    [InlineData(0.0, 0)]
+    [InlineData(0.629, 62)]
+    [InlineData(1.0, 100)]
+    [InlineData(7.0, 100)]
+    [InlineData(-1.0, 0)]
+    public void ProgressPercent_is_whole_and_clamped(double fraction, int expected) =>
+        Assert.Equal(expected, UpdateRules.ProgressPercent(fraction));
+
+    [Fact] public void InstallStatus_verified_follows_how_the_build_compares()
+    {
+        var installed = Community(New.CommitHash!, New.CommitTime);
+        Assert.Equal(("Up to date", false), UpdateRules.InstallStatus(new InstallOutcome(installed, true), Freshness.UpToDate));
+        Assert.Equal(("", false), UpdateRules.InstallStatus(new InstallOutcome(installed, true), Freshness.NewerAvailable));
+        Assert.Equal(("Newer than latest release", false),
+            UpdateRules.InstallStatus(new InstallOutcome(installed, true), Freshness.NewerThanLatest));
+    }
+
+    [Fact] public void InstallStatus_not_verified_is_an_error()
+    {
+        var outcome = new InstallOutcome(new InstalledBuild(InstallKind.Unknown), false);
+        Assert.Equal(("Install could not be verified", true), UpdateRules.InstallStatus(outcome, Freshness.NewerAvailable));
+    }
+
+    [Fact] public void UninstallStatus_texts()
+    {
+        var vanilla = new InstalledBuild(InstallKind.Vanilla);
+        var community = Community(New.CommitHash!, New.CommitTime);
+        Assert.Equal(("Uninstall could not be verified", true),
+            UpdateRules.UninstallStatus(new UninstallOutcome(community, false, null)));
+        Assert.Equal(("Please wait for Steam to finish verifying files", false),
+            UpdateRules.UninstallStatus(new UninstallOutcome(vanilla, true, SteamCheck.Started)));
+        Assert.Equal(("The mod has been removed, you will need to reinstall Vanilla files manually.", false),
+            UpdateRules.UninstallStatus(new UninstallOutcome(vanilla, true, SteamCheck.NotSteam)));
+        Assert.Equal(("Removed, but Steam could not be started. Verify the game files in Steam yourself.", true),
+            UpdateRules.UninstallStatus(new UninstallOutcome(vanilla, true, SteamCheck.Failed)));
+    }
 }

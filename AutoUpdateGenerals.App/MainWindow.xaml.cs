@@ -43,7 +43,12 @@ public partial class MainWindow : Window
         }
 
         _closing = true;
-        await main.WhenIdleAsync();
+        do
+        {
+            await main.WhenIdleAsync();
+        }
+        while (main.IsAnyOperationRunning);
+
         _readyToClose = true;
         Close();
     }

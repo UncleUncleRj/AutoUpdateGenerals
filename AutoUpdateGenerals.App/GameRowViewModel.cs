@@ -26,7 +26,12 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
     private InstalledBuild _installed = new(InstallKind.NotDetected);
     private IReadOnlyList<Release> _allReleases = [];
     private PlayTarget? _playTarget;
+    private string? _detectedFolder;
     private ActionKind _action = ActionKind.None;
+    private Release? _actionRelease;
+    private string? _actionFolder;
+    private InstalledBuild? _actionInstalled;
+    private bool _shuttingDown;
     private bool _checking = true;
     private int _generation;
     private int _activeChecks;
@@ -99,6 +104,7 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
 
             _selectedRelease = value;
             Notify();
+            CanAct = false;
             _ = UpdateActionAsync();
         }
     }
@@ -164,7 +170,23 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
 
     public AsyncCommand UninstallCommand { get; }
 
-    public bool CanUninstall => !IsBusy && UpdateRules.CanUninstall(_installed);
+    /// <summary>
+    /// True when an action may start: the row is idle, and the folder and release it would act on are the ones the
+    /// shown action was worked out for.
+    /// </summary>
+    private bool ActionAllowed =>
+        IdleAndDetected
+        && _action != ActionKind.None
+        && _actionFolder == _folder
+        && ReferenceEquals(_actionInstalled, _installed)
+        && SelectedRelease?.Release is { } selected
+        && ReferenceEquals(selected, _actionRelease);
+
+    /// <summary>True when the row is idle and the build it shows was detected in the folder it shows.</summary>
+    private bool IdleAndDetected =>
+        !IsBusy && !_checking && !_shuttingDown && _folder is not null && _folder == _detectedFolder;
+
+    public bool CanUninstall => IdleAndDetected && UpdateRules.CanUninstall(_installed);
 
     public string UninstallText { get => _uninstallText; private set => Set(ref _uninstallText, value); }
 
@@ -179,6 +201,8 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
     {
         EndCountdown();
         _folder = string.IsNullOrWhiteSpace(folder) ? null : folder;
+        CanAct = false;
+        RaiseDerived();
         FolderText = _folder ?? "No folder selected";
         FolderTooltip = _folder;
     }
@@ -195,8 +219,17 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
         RaiseDerived();
     }
 
-    /// <summary>Asks a running download to stop. It deletes its partial file as it ends.</summary>
-    internal void CancelDownload() => _operationCancel?.Cancel();
+    /// <summary>
+    /// Stops a running download (it deletes its partial file as it ends) and refuses every new operation from now on.
+    /// </summary>
+    internal void BeginShutdown()
+    {
+        _shuttingDown = true;
+        EndCountdown();
+        CanAct = false;
+        RaiseDerived();
+        _operationCancel?.Cancel();
+    }
 
     /// <summary>Completes when no download, install or uninstall is running.</summary>
     internal Task WhenIdleAsync() => _operation ?? Task.CompletedTask;
@@ -226,6 +259,7 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
             }
 
             _installed = installed;
+            _detectedFolder = folder;
             _playTarget = target;
             InstalledLabel = UpdateRules.InstalledLabel(installed, _allReleases);
             IsDetected = installed.Kind != InstallKind.NotDetected;
@@ -340,15 +374,22 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
         {
             var selected = SelectedRelease?.Release;
             var installed = _installed;
+            string? folder = _folder;
             bool zipOnDisk = selected is not null && await Task.Run(() => _updates.HasZip(selected, _game));
-            if (!ReferenceEquals(selected, SelectedRelease?.Release) || !ReferenceEquals(installed, _installed))
+            if (!ReferenceEquals(selected, SelectedRelease?.Release)
+                || !ReferenceEquals(installed, _installed)
+                || folder != _folder)
             {
                 return;
             }
 
             _action = UpdateRules.ActionFor(installed, selected, zipOnDisk);
+            _actionRelease = selected;
+            _actionFolder = folder;
+            _actionInstalled = installed;
             ActionText = UpdateRules.ButtonText(_action);
-            CanAct = _action != ActionKind.None && !IsBusy && !_checking;
+            CanAct = ActionAllowed;
+            RaiseDerived();
         }
         catch (Exception e)
         {
@@ -359,16 +400,17 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
     /// <summary>Runs what the action button offers for the selected release.</summary>
     private async Task ActionAsync()
     {
-        var release = SelectedRelease?.Release;
-        string? folder = _folder;
-        var action = _action;
-        if (release is null || folder is null || action == ActionKind.None || IsBusy)
+        if (!ActionAllowed)
         {
             return;
         }
 
+        var release = SelectedRelease!.Release;
+        string folder = _folder!;
+        var action = _action;
+
         var firstPhase = action == ActionKind.Install ? OperationPhase.Installing : OperationPhase.Downloading;
-        var token = BeginOperation(firstPhase, PhaseText(firstPhase, 0), out int id, out var finished);
+        var token = BeginOperation(firstPhase, UpdateRules.ProgressText(new OperationProgress(firstPhase, 0)), out int id, out var finished);
         var progress = new Progress<OperationProgress>(p => OnProgress(id, p));
         try
         {
@@ -403,15 +445,8 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
     private async Task ShowInstallOutcomeAsync(InstallOutcome outcome, string folder)
     {
         var freshness = await ShowDetectedAsync(outcome.Detected, folder);
-        if (outcome.Verified)
-        {
-            (var kind, string text) = StatusFor(outcome.Detected, freshness);
-            SetStatus(kind, text);
-        }
-        else
-        {
-            SetStatus(StatusKind.Error, "Install could not be verified");
-        }
+        (string text, bool isError) = UpdateRules.InstallStatus(outcome, freshness);
+        SetStatus(isError ? StatusKind.Error : StatusFor(outcome.Detected, freshness).Kind, text);
     }
 
     /// <summary>Refreshes the label, release box marks, new-version line and Play target from a fresh detection.</summary>
@@ -419,6 +454,7 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
     {
         var target = await Task.Run(() => GameLauncher.TargetFor(detected, folder, _game));
         _installed = detected;
+        _detectedFolder = folder;
         _playTarget = target;
         IsDetected = detected.Kind != InstallKind.NotDetected;
         return ApplyReleases(detected);
@@ -470,7 +506,7 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
             return;
         }
 
-        int percent = Math.Clamp((int)(report.Fraction * 100), 0, 100);
+        int percent = UpdateRules.ProgressPercent(report.Fraction);
         if (report.Phase != _phase)
         {
             _phase = report.Phase;
@@ -484,15 +520,17 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
 
         _lastPercent = percent;
         Progress = percent / 100.0;
-        SetStatus(StatusKind.Working, PhaseText(report.Phase, percent));
+        SetStatus(StatusKind.Working, UpdateRules.ProgressText(report));
     }
-
-    private static string PhaseText(OperationPhase phase, int percent) =>
-        (phase == OperationPhase.Downloading ? "Downloading " : "Installing ") + percent + "%";
 
     /// <summary>The first click starts the countdown; a click while it runs confirms.</summary>
     private async Task UninstallClickedAsync()
     {
+        if (!CanUninstall)
+        {
+            return;
+        }
+
         if (_countdown is null)
         {
             _ = CountDownAsync();
@@ -544,19 +582,19 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
 
     private async Task UninstallAsync()
     {
-        string? folder = _folder;
-        if (folder is null || IsBusy)
+        if (!CanUninstall)
         {
             return;
         }
 
+        string folder = _folder!;
         BeginOperation(OperationPhase.Installing, "Uninstalling…", out _, out var finished);
         try
         {
             var outcome = await Task.Run(() => _updates.UninstallAsync(_game, folder));
             await ShowDetectedAsync(outcome.Detected, folder);
-            (var kind, string text) = UninstallStatus(outcome);
-            SetStatus(kind, text);
+            (string text, bool isError) = UpdateRules.UninstallStatus(outcome);
+            SetStatus(isError ? StatusKind.Error : StatusKind.Ready, text);
         }
         catch (Exception e)
         {
@@ -566,21 +604,6 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
         {
             await EndOperationAsync(finished);
         }
-    }
-
-    private static (StatusKind Kind, string Text) UninstallStatus(UninstallOutcome outcome)
-    {
-        if (!outcome.Verified)
-        {
-            return (StatusKind.Error, "Uninstall could not be verified");
-        }
-
-        return outcome.Steam switch
-        {
-            SteamCheck.Started => (StatusKind.Ready, "Please wait for Steam to finish verifying files"),
-            SteamCheck.Failed => (StatusKind.Error, "Removed, but Steam could not be started. Verify the game files in Steam yourself."),
-            _ => (StatusKind.Ready, "The mod has been removed, you will need to reinstall Vanilla files manually."),
-        };
     }
 
     private async Task BrowseAsync()
