@@ -37,7 +37,7 @@ public static class TestGame
         var game = new TestFolder();
         game.Write("INI.big", [1, 2, 3]);
         game.Write("Generals.exe", [4, 5, 6]);
-        game.Write("generalsv.exe", FakeExe.Build(OldHash, OldTime));
+        game.Write("generalsv.exe", FakeExe.BuildLikeRelease(OldHash, OldTime));
         return game;
     }
 

@@ -31,4 +31,22 @@ public class CommitScannerTests
         byte[] bytes = [.. FakeExe.Build(new string('a', 40), null), .. FakeExe.Build(Hash, Time)];
         Assert.Equal(Hash, CommitScanner.Find(bytes)!.Hash);
     }
+
+    static byte[] Ascii(string s) => System.Text.Encoding.ASCII.GetBytes(s);
+    static byte[] Nuls(int n) => new byte[n];
+
+    [Fact] public void Finds_the_commit_in_the_real_release_layout()
+    {
+        var c = CommitScanner.Find(FakeExe.BuildLikeRelease(Hash, Time));
+        Assert.Equal(Hash, c!.Hash);
+        Assert.Equal(new DateTimeOffset(2026, 12, 17, 8, 59, 38, TimeSpan.FromHours(-8)), c.CommitTime);
+    }
+    [Fact] public void Real_layout_of_the_older_build() => Assert.NotNull(CommitScanner.Find(
+        FakeExe.BuildLikeRelease("1f876ba4bf6e582a6d50e37b6ebc715f2a573137", "2026-11-19 20:55:38 +0100")));
+    [Fact] public void Gap_with_a_hex_run_that_is_not_a_prefix_of_the_hash_does_not_match() =>
+        Assert.Null(CommitScanner.Find([.. Ascii(Hash), .. Nuls(4), .. Ascii("abcdef0"), 0, .. Ascii(Time)]));
+    [Fact] public void Gap_with_other_bytes_does_not_match() =>
+        Assert.Null(CommitScanner.Find([.. Ascii(Hash), .. Nuls(2), .. Ascii("xyz"), .. Nuls(2), .. Ascii(Time)]));
+    [Fact] public void Gap_must_end_with_a_nul() =>
+        Assert.Null(CommitScanner.Find([.. Ascii(Hash), .. Nuls(4), .. Ascii(Hash[..7]), .. Ascii(Time)]));
 }
