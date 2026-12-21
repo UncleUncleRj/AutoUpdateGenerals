@@ -1,7 +1,7 @@
 # Generals Auto-Updater: design
 
 Date: 2026-12-20. Status: approved by the owner on 2026-12-20, with the layout change, the Re-install button
-and the Uninstall button with its countdown confirmation.
+the Uninstall button with its countdown confirmation, and the two Play buttons.
 
 ## Intent
 
@@ -65,7 +65,7 @@ All checked on 2026-12-20 against the live API and the owner's installs.
 
 - Updating without a click, running in the tray, or checking on a schedule.
 - Updating the updater itself.
-- Launching the game or managing mods.
+- Managing mods, or passing launch options to the game.
 - Backing up or rolling back files. (Going back to an older release is done by choosing it in the list.)
 - Waiting for Steam's integrity check to finish, or reporting its result. Steam shows that itself.
 - Restoring original files for a game that was not installed through Steam.
@@ -258,6 +258,21 @@ countdown. On confirming:
 The app does not wait for Steam. Downloaded zips are left alone. Uninstall shows no progress fill: it takes
 under a second.
 
+### Play buttons
+
+Two buttons at the bottom right of the window, under the rows: "Play Generals" and "Play Zero Hour".
+Each starts the game in its row's folder and is greyed out when no game is detected there or while that row
+is downloading, installing or uninstalling.
+
+| Detected | What Play starts |
+|---|---|
+| Community or Unknown build | the community exe (`generalsv.exe` / `generalszh.exe`), with the game folder as its working folder |
+| Vanilla, Steam install | `steam://rungameid/<appid>` (the retail game is started through Steam) |
+| Vanilla, not a Steam install | `Generals.exe` in the game folder |
+| Not Detected | nothing; the button is disabled |
+
+The app does not watch the game. If the game cannot be started, the row's status shows "Could not start the game."
+
 ### Row status
 
 The status indicator is a small coloured dot with a short text, beside the Re-check button.
@@ -279,13 +294,15 @@ The status indicator is a small coloured dot with a short text, beside the Re-ch
 ### Window
 
 Fixed height, wide, resizable in width only. One row per game, left to right: game name, folder location,
-Browse, release box, Re-check, status, detected version, action button, Uninstall.
+Browse, release box, Re-check, status, detected version, action button, Uninstall. Under the rows, at the right:
+Play Generals, Play Zero Hour.
 
 ```
 ┌ Generals Auto-Updater ───────────────────────────────────────────────────────────────────────────────────────────────────┐
 │ Generals   C:\…\Command and Conquer Generals  [Browse…] [ weekly-2026-12-18 (bold)    ▾] [Re-check] ●                   weekly-2026-11-20  [Download] [Uninstall] │
 │                                                          New Version Available!                                              │
 │ Zero Hour  C:\…\Generals - Zero Hour          [Browse…] [▓▓▓▓▓▓▓▓▓ weekly-2026-12-18  ▾] [Re-check] ● Downloading 62%   Vanilla            [Download] [Uninstall] │
+│                                                                                    [Play Generals] [Play Zero Hour] │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -322,6 +339,7 @@ Core is tested without the network or a real game folder:
 - uninstall against temporary folders (community and recorded files removed, retail and unrelated files
   untouched, a recorded retail name or path ignored, locked exe reported with nothing removed, game exe last)
 - finding the Steam app id in a temporary `steamapps` layout, and the three Steam outcomes through a fake launcher
+- what Play starts (each row of its table)
 
 The window itself is checked by running the app against the real folders.
 

@@ -22,7 +22,8 @@
 - GitHub API budget: one release fetch is exactly two calls. No per-row or per-release calls except `commits/<tag>` for a release whose hash is missing, at install time.
 - Never write or delete a retail file. `RetailFiles.IsRetail` (Task 6) is the single guard.
 - Tasks 1 to 11 never open a `steam://` address. Tests pass a fake launcher; the sandbox folders are not Steam installs. Task 12 starts the real Steam check.
-- UI copy is exact, including case and punctuation: `Not Detected`, `Vanilla`, `Unknown build`, `New Version Available!`, `Download`, `Install`, `Re-install`, `Browse…`, `Re-check`, `Checking…`, `Up to date`, `Newer than latest release`, `No game found`, `Ready to install`, `Install could not be verified`, `Close the game and try again.`, `No folder selected`, `(installed)`, `Uninstall`, `Uninstalling…`, `Uninstall could not be verified`, `Please wait for Steam to finish verifying files`, `The mod has been removed, you will need to reinstall Vanilla files manually.`, `Confirm? 3...` (then `2`, `1`; three ASCII full stops), `Removed, but Steam could not be started. Verify the game files in Steam yourself.` Window title: `Generals Auto-Updater`.
+- No task starts the game. Nothing clicks a Play button; `tools/ui-check.ps1` refuses `-Click` on a `*.Play` id. The owner tries Play themselves.
+- UI copy is exact, including case and punctuation: `Not Detected`, `Vanilla`, `Unknown build`, `New Version Available!`, `Download`, `Install`, `Re-install`, `Browse…`, `Re-check`, `Checking…`, `Up to date`, `Newer than latest release`, `No game found`, `Ready to install`, `Install could not be verified`, `Close the game and try again.`, `No folder selected`, `(installed)`, `Uninstall`, `Uninstalling…`, `Uninstall could not be verified`, `Please wait for Steam to finish verifying files`, `The mod has been removed, you will need to reinstall Vanilla files manually.`, `Confirm? 3...` (then `2`, `1`; three ASCII full stops), `Play Generals`, `Play Zero Hour`, `Could not start the game.`, `Removed, but Steam could not be started. Verify the game files in Steam yourself.` Window title: `Generals Auto-Updater`.
 - Commit locally at the end of each task. Never push. End every commit message with the line `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`.
 - Already in the repo: `CLAUDE.md`, `.gitignore`, the spec, this plan, and `AutoUpdateGenerals.Tests/Fixtures/releases.json` and `tags.json` (trimmed copies of the real API responses).
 
@@ -52,6 +53,7 @@ AutoUpdateGenerals.Core/
   RetailFiles.cs  Installer.cs  InstallException.cs
   CommunityFiles.cs  InstalledFilesStore.cs  Uninstaller.cs
   SteamCheck.cs  SteamIntegrity.cs           app id from the steamapps folder; starts steam://validate
+  PlayTarget.cs  GameLauncher.cs             what a Play button starts
   InstallOutcome.cs  UninstallOutcome.cs  UpdateService.cs   download / install+verify / re-install / uninstall
   Settings.cs  SettingsStore.cs  AppPaths.cs  RegistryLocator.cs  StartupFolders.cs
 AutoUpdateGenerals.App/
@@ -457,8 +459,8 @@ public async Task A_retail_name_in_the_zip_stops_the_install_before_any_write(st
 ### Task 7: Uninstalling and the Steam check
 
 **Files:**
-- Create: `AutoUpdateGenerals.Core/{CommunityFiles,InstalledFilesStore,Uninstaller,SteamCheck,SteamIntegrity}.cs`
-- Test: `AutoUpdateGenerals.Tests/{CommunityFilesTests.cs,InstalledFilesStoreTests.cs,UninstallerTests.cs,SteamIntegrityTests.cs}`
+- Create: `AutoUpdateGenerals.Core/{CommunityFiles,InstalledFilesStore,Uninstaller,SteamCheck,SteamIntegrity,PlayTarget,GameLauncher}.cs`
+- Test: `AutoUpdateGenerals.Tests/{CommunityFilesTests.cs,InstalledFilesStoreTests.cs,UninstallerTests.cs,SteamIntegrityTests.cs,GameLauncherTests.cs}`
 
 **Interfaces:**
 - Consumes: `GameDefinition`, `RetailFiles`, `InstallException`, `TestFolder`, `FakeExe`.
@@ -476,6 +478,8 @@ public async Task A_retail_name_in_the_zip_stops_the_install_before_any_write(st
   - `sealed class SteamIntegrity(Action<string> openAddress) { static string? FindAppId(string gameFolder); SteamCheck Verify(string gameFolder); }`
     - `FindAppId`: the folder's parent must be named `common` and that folder's parent `steamapps` (ignoring case). Read each `appmanifest_*.acf` there; return the `"appid"` of the one whose `"installdir"` equals the folder's name (ignoring case). The app id must be digits only. Null otherwise, and on any I/O error.
     - `Verify`: no app id → `NotSteam`, `openAddress` not called. Otherwise call `openAddress("steam://validate/<appid>")`; if it throws → `Failed`; else `Started`.
+  - `sealed record PlayTarget(string FileOrAddress, string? WorkingFolder)`
+  - `static class GameLauncher { static PlayTarget? TargetFor(InstalledBuild installed, string? gameFolder, GameDefinition game); }`: the spec's "Play buttons" table. Community or Unknown → `(<folder>\<game.CommunityExe>, <folder>)`. Vanilla with a Steam app id → `("steam://rungameid/<appid>", null)`. Vanilla without → `(<folder>\Generals.exe, <folder>)`. NotDetected or a blank folder → null. It starts nothing; the App does that.
 
 - [ ] **Step 1: Write the failing tests.** `Game()` as in Task 6, plus `generalsv.pdb`, `DebugWindow.dll`, `WorldBuilderV.exe`, `WorldBuilder.exe` (retail), `mss32.dll` (retail) and `MyReplay.rep` (unrelated). `SteamLayout(installdir, appid)` builds `<temp>\steamapps\common\<installdir>` and `<temp>\steamapps\appmanifest_<appid>.acf` containing the two tab-separated lines Steam writes (`"appid"		"2229870"` and `"installdir"		"Command and Conquer Generals"`) among others.
 
@@ -524,10 +528,23 @@ public void Unreadable_file_reads_as_empty_and_can_be_written_again(string conte
 [Fact] public void Verify_opens_the_validate_address()                // opened == ["steam://validate/2229870"]; result Started
 [Fact] public void Verify_on_a_non_Steam_folder_opens_nothing()       // result NotSteam; opened is empty
 [Fact] public void Verify_reports_a_launcher_failure()                // openAddress throws Win32Exception -> Failed
+
+// GameLauncherTests (f = a TestFolder path; steam = SteamLayout("Command and Conquer Generals", "2229870"))
+[Fact] public void Community_build_starts_the_community_exe()
+    => Assert.Equal(new PlayTarget(Path.Combine(f, "generalsv.exe"), f), GameLauncher.TargetFor(new(InstallKind.Community, commit), f, G));
+[Fact] public void Unknown_build_starts_the_community_exe()           // same target
+[Fact] public void Zero_Hour_uses_its_own_exe()                       // game ZeroHour -> ...\generalszh.exe
+[Fact] public void Vanilla_Steam_install_starts_through_Steam()
+    => Assert.Equal(new PlayTarget("steam://rungameid/2229870", null), GameLauncher.TargetFor(new(InstallKind.Vanilla), steam, G));
+[Fact] public void Community_build_in_a_Steam_folder_still_starts_the_exe()   // not the steam:// address
+[Fact] public void Vanilla_outside_Steam_starts_the_retail_launcher() // (f\Generals.exe, f)
+[Theory] [InlineData(null)] [InlineData("")] [InlineData("  ")]
+public void No_folder_has_no_target(string? folder)                   // even with InstallKind.Community -> null
+[Fact] public void Not_detected_has_no_target()
 ```
 
-- [ ] **Step 2: Run them.** `dotnet test --filter "FullyQualifiedName~Uninstaller|FullyQualifiedName~CommunityFiles|FullyQualifiedName~InstalledFilesStore|FullyQualifiedName~SteamIntegrity"`. Expected: compile errors.
-- [ ] **Step 3: Implement** the five Core files.
+- [ ] **Step 2: Run them.** `dotnet test --filter "FullyQualifiedName~Uninstaller|FullyQualifiedName~CommunityFiles|FullyQualifiedName~InstalledFilesStore|FullyQualifiedName~SteamIntegrity|FullyQualifiedName~GameLauncher"`. Expected: compile errors.
+- [ ] **Step 3: Implement** the seven Core files.
 - [ ] **Step 4: Run them.** Expected: all pass.
 - [ ] **Step 5: Commit.** `feat: uninstall community files and start the Steam integrity check`.
 
@@ -643,10 +660,10 @@ public void Unreadable_file_gives_empty_settings(string content)
 - Produces (Task 11 builds on these):
   - `enum StatusKind { Checking, NotDetected, UpToDate, NewerAvailable, Working, Ready, Error }` → dot colour grey, red, green, amber, blue, amber, red.
   - `sealed class ReleaseItem(Release release, bool isInstalled, bool isBold) { Release Release; string Text; bool IsBold; }`: `Text` is the tag, plus ` (installed)` when installed.
-  - `sealed class GameRowViewModel : INotifyPropertyChanged`, constructed with `(GameDefinition game, ReleaseFeed feed, UpdateService updates, SettingsStore settingsStore, Settings settings, Func<string?> pickFolder)`. Bindable: `GameName`, `FolderText`, `FolderTooltip`, `Releases` (`ObservableCollection<ReleaseItem>`), `SelectedRelease`, `IsNewVersionAvailable`, `InstalledLabel`, `IsDetected`, `StatusKind`, `StatusText`, `ActionText`, `CanAct`, `IsBusy`, `Progress` (double, 0 to 1), `BrowseCommand`, `RecheckCommand`, `ActionCommand`, `UninstallCommand`, `CanUninstall`, `UninstallText`. Methods: `Task CheckAsync(bool force)`.
+  - `sealed class GameRowViewModel : INotifyPropertyChanged`, constructed with `(GameDefinition game, ReleaseFeed feed, UpdateService updates, SettingsStore settingsStore, Settings settings, Func<string?> pickFolder, Action<PlayTarget> startGame)`. Bindable: `GameName`, `FolderText`, `FolderTooltip`, `Releases` (`ObservableCollection<ReleaseItem>`), `SelectedRelease`, `IsNewVersionAvailable`, `InstalledLabel`, `IsDetected`, `StatusKind`, `StatusText`, `ActionText`, `CanAct`, `IsBusy`, `Progress` (double, 0 to 1), `BrowseCommand`, `RecheckCommand`, `ActionCommand`, `UninstallCommand`, `CanUninstall`, `UninstallText`, `PlayCommand`, `CanPlay`, `PlayText`. Methods: `Task CheckAsync(bool force)`.
   - `sealed class AsyncCommand(Func<Task> run, Func<bool> canRun) : ICommand`: ignores a second click while the first is running.
   - App startup option `--settings <file>`: use that settings file instead of `AppPaths.DefaultSettingsFile`. It exists so the app can be exercised against sandbox folders.
-  - Every element the owner reads or clicks has `AutomationProperties.AutomationId` `<Game>.<Part>`, with `<Game>` `Generals` or `ZeroHour` and `<Part>` one of `Folder`, `Browse`, `Releases`, `NewVersion`, `Recheck`, `Status`, `Installed`, `Action`, `Uninstall`.
+  - Every element the owner reads or clicks has `AutomationProperties.AutomationId` `<Game>.<Part>`, with `<Game>` `Generals` or `ZeroHour` and `<Part>` one of `Folder`, `Browse`, `Releases`, `NewVersion`, `Recheck`, `Status`, `Installed`, `Action`, `Uninstall`, `Play`.
 
 **Behaviour to build** (spec sections "The release box", "Row status", "Window", "Startup and settings"):
 
@@ -661,6 +678,7 @@ public void Unreadable_file_gives_empty_settings(string content)
 - `BrowseCommand`: `pickFolder()` (an `OpenFolderDialog`); on a choice, save through `SettingsStore` and `CheckAsync(force: false)`.
 - `RecheckCommand`: `CheckAsync(force: true)`.
 - `ActionCommand` in this task: bound, enabled by `CanAct`, does nothing yet.
+- Play buttons: a row under the two game rows, right-aligned, `Play Generals` then `Play Zero Hour` (`PlayText` is `"Play " + GameName`), each bound to its row's `PlayCommand`. `CanPlay` is true when `GameLauncher.TargetFor` gives a target and the row is not busy; a disabled button is greyed out. `PlayCommand` calls `startGame(target)`; if that throws, `StatusKind.Error` with `Could not start the game.` The real `startGame` is `Process.Start` with `UseShellExecute = true` and the target's working folder.
 - `UninstallCommand` in this task: bound, enabled by `CanUninstall` (`UpdateRules.CanUninstall` and the row is not busy; a disabled button is greyed out), text `Uninstall`, does nothing yet.
 - Startup: `DownloadStore.DeletePartFiles()`, load settings, resolve each folder with `StartupFolders.Resolve` and `RegistryLocator.FindInstallFolder`, then both rows `CheckAsync(force: false)` at the same time (one shared fetch).
 - Window: title `Generals Auto-Updater`, width 1250, minimum width 1050, height fits the content and cannot be resized vertically.
@@ -679,12 +697,14 @@ Generals.NewVersion = New Version Available!
 Generals.Releases = weekly-<newest date>
 Generals.Action = Download
 Generals.Uninstall = Uninstall (disabled)
+Generals.Play = Play Generals
 Generals.Status =
 ZeroHour.Installed = Not Detected
 ZeroHour.Status = No game found
 ZeroHour.NewVersion = (hidden)
 ZeroHour.Action = Download (disabled)
 ZeroHour.Uninstall = Uninstall (disabled)
+ZeroHour.Play = Play Zero Hour (disabled)
 ```
 
 - [ ] **Step 5: Check against the real folders, read-only.** Run `tools/ui-check.ps1 -Exe <built exe>` with no `-Settings`. This only reads the game folders. Expected: each `*.Folder` shows the Steam install path and each `*.Installed` shows a `weekly-…` name. Record the output in your report. Do not click anything.
