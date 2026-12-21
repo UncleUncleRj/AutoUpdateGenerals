@@ -100,6 +100,52 @@ public class UninstallerTests
         Assert.True(File.Exists(target));
     }
 
+    [Theory]
+    [InlineData("Generals.exe.")]
+    [InlineData("Generals.exe ")]
+    [InlineData("Generals.exe:x")]
+    [InlineData("INI.big.")]
+    [InlineData("C:Generals.exe")]
+    [InlineData("GENERA~1.EXE")]
+    [InlineData("*.exe")]
+    [InlineData("NUL")]
+    [InlineData("sub/inner.exe")]
+    public void A_recorded_aliasing_name_never_reaches_a_retail_file(string name)
+    {
+        using var game = new TestFolder();
+        game.Write("INI.big", [1]);
+        game.Write("Generals.exe", [2]);
+        game.Write("generalsv.exe", FakeExe.Build(TestGame.OldHash, TestGame.OldTime));
+        var (store, temp) = NewStore();
+        using var _ = temp;
+        store.Add(game.Path, [name]);
+
+        new Uninstaller(store).Uninstall(game.Path, G);
+
+        Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(Path.Combine(game.Path, "INI.big")));
+        Assert.Equal(new byte[] { 2 }, File.ReadAllBytes(Path.Combine(game.Path, "Generals.exe")));
+    }
+
+    [Fact]
+    public void Running_read_only_game_is_reported_and_nothing_is_removed()
+    {
+        using var game = Game();
+        var (store, temp) = NewStore();
+        using var _ = temp;
+        store.Add(game.Path, ["futuretool.exe"]);
+        string exe = Path.Combine(game.Path, "generalsv.exe");
+        File.SetAttributes(exe, FileAttributes.ReadOnly);
+        using var held = new FileStream(exe, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        var ex = Assert.Throws<InstallException>(() => new Uninstaller(store).Uninstall(game.Path, G));
+
+        Assert.Equal("Close the game and try again.", ex.Message);
+        Assert.True(File.Exists(Path.Combine(game.Path, "generalsv.pdb")));
+        Assert.True(File.Exists(Path.Combine(game.Path, "DebugWindow.dll")));
+        Assert.Equal(["futuretool.exe"], store.Get(game.Path));
+        Assert.True((File.GetAttributes(exe) & FileAttributes.ReadOnly) != 0);
+    }
+
     [Fact]
     public void Running_game_is_reported_and_nothing_is_removed()
     {

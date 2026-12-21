@@ -15,14 +15,11 @@ public sealed class Uninstaller(InstalledFilesStore recorded)
         try
         {
             string exePath = Path.Combine(gameFolder, game.CommunityExe);
-            if (File.Exists(exePath) && IsInUse(exePath))
-                throw new InstallException("Close the game and try again.");
+            if (File.Exists(exePath)) EnsureNotInUse(exePath);
 
             var candidates = CommunityFiles.KnownFor(game.Kind)
                 .Concat(recorded.Get(gameFolder))
-                .Where(n => !string.IsNullOrWhiteSpace(n)
-                    && Path.GetFileName(n) == n
-                    && !RetailFiles.IsRetail(n))
+                .Where(n => SafeFileName.IsPlain(n) && !RetailFiles.IsRetail(n))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(n => string.Equals(n, game.CommunityExe, StringComparison.OrdinalIgnoreCase) ? 1 : 0)
                 .ToList();
@@ -30,8 +27,8 @@ public sealed class Uninstaller(InstalledFilesStore recorded)
             var deleted = new List<string>();
             foreach (var name in candidates)
             {
-                if (DeleteIfExists(Path.Combine(gameFolder, name))) deleted.Add(name);
-                DeleteIfExists(Path.Combine(gameFolder, name + ".tmp"));
+                if (DeleteIfExists(gameFolder, name)) deleted.Add(name);
+                DeleteIfExists(gameFolder, name + ".tmp");
             }
 
             recorded.Clear(gameFolder);
@@ -47,26 +44,47 @@ public sealed class Uninstaller(InstalledFilesStore recorded)
         }
     }
 
-    static bool IsInUse(string path)
+    static void EnsureNotInUse(string path)
     {
+        var attributes = File.GetAttributes(path);
+        if ((attributes & FileAttributes.ReadOnly) != 0)
+            File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
         try
         {
-            bool readOnly = (File.GetAttributes(path) & FileAttributes.ReadOnly) != 0;
-            using var _ = new FileStream(path, FileMode.Open,
-                readOnly ? FileAccess.Read : FileAccess.Write, FileShare.None);
-            return false;
+            using var _ = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None);
         }
         catch (IOException)
         {
-            return true;
+            Restore(path, attributes);
+            throw new InstallException("Close the game and try again.");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Restore(path, attributes);
+            throw new InstallException(CannotWrite, ex);
         }
     }
 
-    static bool DeleteIfExists(string path)
+    static void Restore(string path, FileAttributes attributes)
     {
-        if (!File.Exists(path)) return false;
-        File.SetAttributes(path, FileAttributes.Normal);
-        File.Delete(path);
+        try { File.SetAttributes(path, attributes); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>Deletes the file only if it resolves to exactly gameFolder\name.</summary>
+    static bool DeleteIfExists(string gameFolder, string name)
+    {
+        string full = Path.GetFullPath(Path.Combine(gameFolder, name));
+        string folderFull = Path.TrimEndingDirectorySeparator(Path.GetFullPath(gameFolder));
+        string? directory = Path.GetDirectoryName(full);
+        if (directory is null
+            || !string.Equals(Path.TrimEndingDirectorySeparator(directory), folderFull, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(Path.GetFileName(full), name, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (!File.Exists(full)) return false;
+        File.SetAttributes(full, FileAttributes.Normal);
+        File.Delete(full);
         return true;
     }
 }
