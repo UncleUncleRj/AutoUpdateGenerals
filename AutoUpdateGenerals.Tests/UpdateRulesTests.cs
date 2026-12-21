@@ -106,7 +106,7 @@ public class UpdateRulesTests
         Assert.Equal("Up to date", UpdateRules.StatusText(vanilla, Freshness.UpToDate));
         Assert.Equal("Newer than latest release", UpdateRules.StatusText(vanilla, Freshness.NewerThanLatest));
         Assert.Equal("", UpdateRules.StatusText(vanilla, Freshness.NewerAvailable));
-        Assert.Equal("", UpdateRules.StatusText(vanilla, Freshness.NoReleases));
+        Assert.Equal("No releases found.", UpdateRules.StatusText(vanilla, Freshness.NoReleases));
     }
 
     [Fact] public void ForGame_drops_releases_without_that_games_zip()
@@ -165,5 +165,47 @@ public class UpdateRulesTests
             UpdateRules.UninstallStatus(new UninstallOutcome(vanilla, true, SteamCheck.NotSteam)));
         Assert.Equal(("Removed, but Steam could not be started. Verify the game files in Steam yourself.", true),
             UpdateRules.UninstallStatus(new UninstallOutcome(vanilla, true, SteamCheck.Failed)));
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(150, false)]
+    [InlineData(399, false)]
+    [InlineData(400, true)]
+    [InlineData(2500, true)]
+    public void A_second_click_confirms_only_after_the_delay(int milliseconds, bool confirms)
+    {
+        Assert.Equal(confirms, UpdateRules.IsConfirmingClick(TimeSpan.FromMilliseconds(milliseconds)));
+    }
+
+    [Theory]
+    [InlineData("a,b,c", "", null, "a")]              // first load: the newest
+    [InlineData("a,b,c", "", "b", "a")]               // first load ignores a stale selection
+    [InlineData("a,b,c", "a,b,c", "b", "b")]          // same newest: the selection stays
+    [InlineData("a,b,c", "a,b,c", null, "a")]         // same newest, nothing selected: the newest
+    [InlineData("a,b,c", "a,b,c", "z", "a")]          // selected tag no longer listed: the newest
+    [InlineData("n,a,b", "a,b", "b", "n")]            // a new newest tag: the newest
+    [InlineData("a,b", "n,a,b", "b", "a")]            // the newest tag changed (withdrawn): the newest
+    [InlineData("", "a,b", "a", null)]                // no releases: nothing
+    [InlineData("", "", null, null)]
+    public void ChooseTag_follows_the_selection_rule(string tags, string previous, string? selected, string? expected)
+    {
+        static string[] Split(string s) => s.Length == 0 ? [] : s.Split(',');
+
+        Assert.Equal(expected, UpdateRules.ChooseTag(Split(tags), Split(previous), selected));
+    }
+
+    [Theory]
+    [InlineData("a", "a", ActionKind.Install, true)]
+    [InlineData("a", "b", ActionKind.Install, false)]
+    [InlineData(null, "a", ActionKind.Install, false)]
+    [InlineData("a", null, ActionKind.Install, false)]
+    [InlineData("a", "a", ActionKind.Download, false)]
+    [InlineData("a", "a", ActionKind.Reinstall, false)]
+    public void Ready_to_install_shows_only_for_the_release_whose_zip_is_ready(
+        string? readyTag, string? selectedTag, ActionKind action, bool expected)
+    {
+        Assert.Equal(expected, UpdateRules.ShowsReadyToInstall(readyTag, selectedTag, action));
+        Assert.Equal("Ready to install", UpdateRules.ReadyToInstallText);
     }
 }

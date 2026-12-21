@@ -97,6 +97,28 @@ public class UpdateServiceTests
         Assert.False(outcome.Verified);
         Assert.Equal(H, outcome.Detected.Commit!.Hash);
         Assert.True(rig.Service.HasZip(rig.Release, G));
+        Assert.Contains("generalsv.exe", rig.Recorded.Get(rig.Game.Path));
+    }
+
+    [Fact]
+    public async Task A_zip_that_cannot_be_deleted_still_gives_a_verified_install()
+    {
+        using var rig = new Rig();
+        rig.PlaceZip();
+        string zip = rig.Store.ZipPath(Tag, rig.Asset);
+        File.SetAttributes(zip, FileAttributes.ReadOnly);
+
+        try
+        {
+            var outcome = await rig.Service.InstallAsync(rig.Release, G, rig.Game.Path, null);
+
+            Assert.True(outcome.Verified);
+            Assert.Contains("generalsv.exe", rig.Recorded.Get(rig.Game.Path));
+        }
+        finally
+        {
+            File.SetAttributes(zip, FileAttributes.Normal);
+        }
     }
 
     [Fact]

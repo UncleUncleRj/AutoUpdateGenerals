@@ -239,6 +239,29 @@ public class UninstallerTests
     }
 
     [Fact]
+    public void A_record_that_cannot_be_cleared_does_not_fail_the_uninstall()
+    {
+        using var game = Game();
+        var (store, temp) = NewStore();
+        using var _ = temp;
+        string recordFile = Path.Combine(temp.Path, "installed.json");
+        store.Add(game.Path, ["futuretool.exe"]);
+        game.Touch("futuretool.exe");
+
+        IReadOnlyList<string> removed;
+        using (new FileStream(recordFile, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            removed = new Uninstaller(store).Uninstall(game.Path, G);
+        }
+
+        Assert.Contains("generalsv.exe", removed);
+        Assert.Contains("futuretool.exe", removed);
+        Assert.False(File.Exists(Path.Combine(game.Path, "generalsv.exe")));
+        Assert.False(File.Exists(Path.Combine(game.Path, "futuretool.exe")));
+        Assert.Equal(InstallKind.Vanilla, InstallDetector.Detect(game.Path, G).Kind);
+    }
+
+    [Fact]
     public void Game_exe_is_deleted_last()
     {
         using var game = Game();

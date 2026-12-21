@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -43,6 +44,8 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
     private OperationPhase _phase;
     private int _lastPercent;
     private CancellationTokenSource? _countdown;
+    private long _countdownStart;
+    private string? _readyTag;
 
     private ReleaseItem? _selectedRelease;
     private bool _isNewVersionAvailable;
@@ -205,7 +208,7 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
 
     public AsyncCommand PlayCommand { get; }
 
-    public bool CanPlay => !IsBusy && _playTarget is not null;
+    public bool CanPlay => IdleAndDetected && _playTarget is not null;
 
     public string PlayText => "Play " + GameName;
 
@@ -324,13 +327,17 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
         }
     }
 
-    private static (StatusKind Kind, string Text) StatusFor(InstalledBuild installed, Freshness freshness) => freshness switch
+    private static (StatusKind Kind, string Text) StatusFor(InstalledBuild installed, Freshness freshness)
     {
-        Freshness.NotDetected => (StatusKind.NotDetected, UpdateRules.StatusText(installed, freshness)),
-        Freshness.UpToDate or Freshness.NewerThanLatest => (StatusKind.UpToDate, UpdateRules.StatusText(installed, freshness)),
-        Freshness.NewerAvailable => (StatusKind.NewerAvailable, UpdateRules.StatusText(installed, freshness)),
-        _ => (StatusKind.Error, "No releases found."),
-    };
+        var kind = freshness switch
+        {
+            Freshness.NotDetected => StatusKind.NotDetected,
+            Freshness.UpToDate or Freshness.NewerThanLatest => StatusKind.UpToDate,
+            Freshness.NewerAvailable => StatusKind.NewerAvailable,
+            _ => StatusKind.Error,
+        };
+        return (kind, UpdateRules.StatusText(installed, freshness));
+    }
 
     /// <summary>
     /// Shows <paramref name="installed"/> against the releases already fetched: the detected label, the release
@@ -349,12 +356,11 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Fills the release box. The newest release is selected on first load and whenever the newest tag changed;
-    /// otherwise the selected tag stays selected if it is still listed.
+    /// Fills the release box and selects the release <see cref="UpdateRules.ChooseTag"/> picks.
     /// </summary>
     private void RebuildReleases(IReadOnlyList<Release> forGame, InstalledBuild installed, bool newerAvailable)
     {
-        string? previousNewest = Releases.FirstOrDefault()?.Release.Tag;
+        var previousTags = Releases.Select(r => r.Release.Tag).ToList();
         string? selectedTag = SelectedRelease?.Release.Tag;
 
         _rebuilding = true;
@@ -366,12 +372,8 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
                 Releases.Add(new ReleaseItem(forGame[i], UpdateRules.IsInstalled(installed, forGame[i]), newerAvailable && i == 0));
             }
 
-            string? newest = forGame.FirstOrDefault()?.Tag;
-            ReleaseItem? chosen = previousNewest is null || previousNewest != newest
-                ? Releases.FirstOrDefault()
-                : Releases.FirstOrDefault(r => r.Release.Tag == selectedTag) ?? Releases.FirstOrDefault();
-
-            _selectedRelease = chosen;
+            string? chosenTag = UpdateRules.ChooseTag([.. forGame.Select(r => r.Tag)], previousTags, selectedTag);
+            _selectedRelease = Releases.FirstOrDefault(r => r.Release.Tag == chosenTag);
             Notify(nameof(SelectedRelease));
         }
         finally
@@ -403,6 +405,11 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
             ActionText = UpdateRules.ButtonText(_action);
             CanAct = ActionAllowed;
             RaiseDerived();
+
+            if (_readyTag is not null && !IsBusy && !UpdateRules.ShowsReadyToInstall(_readyTag, selected?.Tag, _action))
+            {
+                ShowIdleStatus();
+            }
         }
         catch (Exception e)
         {
@@ -431,7 +438,8 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
             {
                 case ActionKind.Download:
                     await Task.Run(() => _updates.DownloadAsync(release, _game, progress, token));
-                    SetStatus(StatusKind.Ready, "Ready to install");
+                    SetStatus(StatusKind.Ready, UpdateRules.ReadyToInstallText);
+                    _readyTag = release.Tag;
                     break;
                 case ActionKind.Install:
                     await ShowInstallOutcomeAsync(await Task.Run(() => _updates.InstallAsync(release, _game, folder, progress)), folder);
@@ -447,12 +455,38 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
         }
         catch (Exception e)
         {
-            SetStatus(StatusKind.Error, e.Message);
+            if (action == ActionKind.Download)
+            {
+                SetStatus(StatusKind.Error, e.Message);
+            }
+            else
+            {
+                await ShowErrorAfterDetectingAsync(folder, e.Message);
+            }
         }
         finally
         {
             await EndOperationAsync(finished);
         }
+    }
+
+    /// <summary>
+    /// After a failed install or uninstall the folder may have changed, so the row is refreshed from a fresh
+    /// detection (no GitHub fetch) before the error is shown.
+    /// </summary>
+    private async Task ShowErrorAfterDetectingAsync(string folder, string message)
+    {
+        try
+        {
+            var detected = await Task.Run(() => InstallDetector.Detect(folder, _game));
+            await ShowDetectedAsync(detected, folder);
+        }
+        catch (Exception)
+        {
+            // The error below is still shown; the next check reads the folder again.
+        }
+
+        SetStatus(StatusKind.Error, message);
     }
 
     private async Task ShowInstallOutcomeAsync(InstallOutcome outcome, string folder)
@@ -546,7 +580,13 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
 
         if (_countdown is null)
         {
+            _countdownStart = Stopwatch.GetTimestamp();
             _ = CountDownAsync();
+            return;
+        }
+
+        if (!UpdateRules.IsConfirmingClick(Stopwatch.GetElapsedTime(_countdownStart)))
+        {
             return;
         }
 
@@ -611,7 +651,7 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
         }
         catch (Exception e)
         {
-            SetStatus(StatusKind.Error, e.Message);
+            await ShowErrorAfterDetectingAsync(folder, e.Message);
         }
         finally
         {
@@ -653,24 +693,22 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
         }
     }
 
-    private Task PlayAsync()
+    private async Task PlayAsync()
     {
         var target = _playTarget;
-        if (target is null)
+        if (target is null || !CanPlay)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         try
         {
-            _startGame(target);
+            await Task.Run(() => _startGame(target));
         }
         catch (Exception)
         {
             SetStatus(StatusKind.Error, "Could not start the game.");
         }
-
-        return Task.CompletedTask;
     }
 
     private async Task RunSafely(Func<Task> action)
@@ -687,6 +725,7 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
 
     private void SetStatus(StatusKind kind, string text)
     {
+        _readyTag = null;
         StatusKind = kind;
         StatusText = text;
     }

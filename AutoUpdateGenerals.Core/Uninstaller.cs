@@ -31,7 +31,7 @@ public sealed class Uninstaller(InstalledFilesStore recorded)
                 DeleteIfExists(gameFolder, name + ".tmp");
             }
 
-            recorded.Clear(gameFolder);
+            ForgetNames(gameFolder);
             return deleted;
         }
         catch (UnauthorizedAccessException ex)
@@ -42,6 +42,13 @@ public sealed class Uninstaller(InstalledFilesStore recorded)
         {
             throw new InstallException("Uninstall failed: " + ex.Message, ex);
         }
+    }
+
+    /// <summary>Leftover recorded names are harmless, so failing to clear them must not fail an uninstall that is done.</summary>
+    void ForgetNames(string gameFolder)
+    {
+        try { recorded.Clear(gameFolder); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     static void EnsureNotInUse(string path)

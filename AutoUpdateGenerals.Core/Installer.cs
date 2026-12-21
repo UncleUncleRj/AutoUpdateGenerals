@@ -75,7 +75,11 @@ public sealed class Installer(string? tempRoot = null)
                 await CopyAsync(input, output, n => { done += n; Report(); });
             }
 
-            foreach (string name in entries.Keys)
+            // The community exe goes last: if an earlier file fails, the old exe still matches the files beside it.
+            var order = entries.Keys
+                .OrderBy(n => string.Equals(n, game.CommunityExe, StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+                .ToList();
+            foreach (string name in order)
             {
                 string target = Path.Combine(gameFolder, name);
                 string staging = target + ".tmp";
@@ -95,7 +99,7 @@ public sealed class Installer(string? tempRoot = null)
             }
 
             progress?.Report(new OperationProgress(OperationPhase.Installing, 1.0));
-            return [.. entries.Keys];
+            return order;
         }
         catch (UnauthorizedAccessException ex)
         {

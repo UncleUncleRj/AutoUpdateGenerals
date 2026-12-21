@@ -267,6 +267,39 @@ public class InstallerTests
     }
 
     [Fact]
+    public async Task A_failed_install_leaves_the_old_exe_in_place()
+    {
+        using var game = Game();
+        using var downloads = new TestFolder();
+        string exe = Path.Combine(game.Path, "generalsv.exe");
+        byte[] oldExe = File.ReadAllBytes(exe);
+        string dll = game.Write("DebugWindow.dll", [0]);
+        var (zip, asset) = Zip(downloads, ("generalsv.exe", NewExe), ("DebugWindow.dll", [1]));
+
+        using (new FileStream(dll, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            await Assert.ThrowsAsync<InstallException>(() => Install(zip, asset, game.Path));
+        }
+
+        Assert.Equal(oldExe, File.ReadAllBytes(exe));
+        Assert.Equal(InstallKind.Community, InstallDetector.Detect(game.Path, Generals).Kind);
+        Assert.Equal(OldHash, InstallDetector.Detect(game.Path, Generals).Commit!.Hash);
+    }
+
+    [Fact]
+    public async Task The_community_exe_is_written_last()
+    {
+        using var game = Game();
+        using var downloads = new TestFolder();
+        var (zip, asset) = Zip(downloads, ("generalsv.exe", NewExe), ("DebugWindow.dll", [1]), ("generalsv.pdb", [2]));
+
+        var names = await Install(zip, asset, game.Path);
+
+        Assert.Equal("generalsv.exe", names[^1]);
+        Assert.Equal(3, names.Count);
+    }
+
+    [Fact]
     public async Task Read_only_running_game_is_reported_and_nothing_changes()
     {
         using var game = Game();

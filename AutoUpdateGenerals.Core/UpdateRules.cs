@@ -55,6 +55,11 @@ public static class UpdateRules
     public static string UninstallButtonText(int? secondsLeft) =>
         secondsLeft is { } s ? $"Confirm? {s}..." : "Uninstall";
 
+    /// <summary>How soon after the first click a second click is taken as part of a double-click, not as the confirmation.</summary>
+    public static readonly TimeSpan ConfirmDelay = TimeSpan.FromMilliseconds(400);
+
+    public static bool IsConfirmingClick(TimeSpan sinceFirstClick) => sinceFirstClick >= ConfirmDelay;
+
     public static bool CanUninstall(InstalledBuild installed) =>
         installed.Kind is InstallKind.Community or InstallKind.Unknown;
 
@@ -68,8 +73,31 @@ public static class UpdateRules
         },
         Freshness.UpToDate => "Up to date",
         Freshness.NewerThanLatest => "Newer than latest release",
+        Freshness.NoReleases => "No releases found.",
         _ => "",
     };
+
+    public const string ReadyToInstallText = "Ready to install";
+
+    /// <summary>True while "Ready to install" is true of the selected release: its zip is the one downloaded and is still on disk.</summary>
+    public static bool ShowsReadyToInstall(string? readyTag, string? selectedTag, ActionKind action) =>
+        readyTag is not null && readyTag == selectedTag && action == ActionKind.Install;
+
+    /// <summary>
+    /// Which release tag to select after the list changed. The newest on first load and whenever the newest tag
+    /// differs from the previous list's newest; otherwise the selected tag if it is still listed; otherwise the newest.
+    /// </summary>
+    public static string? ChooseTag(IReadOnlyList<string> tags, IReadOnlyList<string> previousTags, string? selectedTag)
+    {
+        string? newest = tags.FirstOrDefault();
+        string? previousNewest = previousTags.FirstOrDefault();
+        if (previousNewest is null || previousNewest != newest)
+        {
+            return newest;
+        }
+
+        return selectedTag is not null && tags.Contains(selectedTag) ? selectedTag : newest;
+    }
 
     /// <summary>The whole percent of a progress fraction, kept within 0 to 100.</summary>
     public static int ProgressPercent(double fraction) => Math.Clamp((int)(fraction * 100), 0, 100);

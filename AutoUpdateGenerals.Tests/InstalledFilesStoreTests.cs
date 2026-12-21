@@ -32,6 +32,46 @@ public class InstalledFilesStoreTests
         Assert.Equal(["b.exe"], store.Get(@"C:\Games\Two"));
     }
 
+    [Fact]
+    public void Adds_from_many_threads_are_all_kept()
+    {
+        using var temp = new TestFolder();
+        var store = new InstalledFilesStore(Path.Combine(temp.Path, "installed.json"));
+
+        Parallel.For(0, 40, new ParallelOptions { MaxDegreeOfParallelism = 8 },
+            i => store.Add($@"C:\Games\Folder{i}", [$"file{i}.exe"]));
+
+        for (int i = 0; i < 40; i++)
+            Assert.Equal([$"file{i}.exe"], store.Get($@"C:\Games\Folder{i}"));
+    }
+
+    [Fact]
+    public void A_file_that_cannot_be_read_is_an_error_and_is_not_overwritten()
+    {
+        using var temp = new TestFolder();
+        string file = Path.Combine(temp.Path, "installed.json");
+        var store = new InstalledFilesStore(file);
+        store.Add(@"C:\Games\One", ["a.exe"]);
+
+        using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.Throws<IOException>(() => store.Get(@"C:\Games\One"));
+            Assert.Throws<IOException>(() => store.Add(@"C:\Games\Two", ["b.exe"]));
+        }
+
+        Assert.Equal(["a.exe"], store.Get(@"C:\Games\One"));
+        Assert.Empty(store.Get(@"C:\Games\Two"));
+    }
+
+    [Fact]
+    public void A_missing_file_reads_as_empty()
+    {
+        using var temp = new TestFolder();
+        var store = new InstalledFilesStore(Path.Combine(temp.Path, "none", "installed.json"));
+
+        Assert.Empty(store.Get(@"C:\Games\One"));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("{bad")]

@@ -1,7 +1,6 @@
 # Generals Auto-Updater: design
 
-Date: 2026-12-20. Status: approved by the owner on 2026-12-20, with the layout change, the Re-install button
-the Uninstall button with its countdown confirmation, and the two Play buttons.
+Date: 2026-12-20.
 
 ## Intent
 
@@ -31,8 +30,7 @@ All checked on 2026-12-20 against the live API and the owner's installs.
   40-character lowercase hex commit hash, NUL padding (4 bytes in the samples), the first 7 characters of the
   hash, one NUL, the commit time as `YYYY-MM-DD HH:MM:SS +ZZZZ`, NULs, then the commit author's name.
   Read byte by byte in the builds of weekly-2026-12-18 and weekly-2026-11-20 (offset 0x508790 in the newer
-  `generalsv.exe`). Not checked in older builds. (An earlier version of this document said the gap was all
-  NULs; the first live install test showed it is not.)
+  `generalsv.exe`). Not checked in older builds. The gap is not all NULs.
 - **That hash equals the commit the release tag points to.** `GET /repos/.../tags?per_page=100` returns tags with
   their commit hashes (67 today, every release among them). `GET /repos/.../commits/<tag>` returns one tag's hash.
 - **Windows version info is not usable.** The 2026-12-18 exe has it (`1.7.601.1 4873570`); the 2026-11-20 exe has none.
@@ -77,9 +75,9 @@ All checked on 2026-12-20 against the live API and the owner's installs.
 ## Anti-goals
 
 - Avoid writing, moving or deleting a retail game file: only files named in the release zip are written, and
-  only community files are deleted. The owner ruled on 2026-12-20 that this is best effort, not a hard rule:
-  Steam's integrity check restores retail files, and a non-Steam user is told to reinstall them. The guards
-  that exist stay; no extra work is owed for retail protection alone.
+  only community files are deleted. This is best effort, not a hard rule: Steam's integrity check restores
+  retail files, and a non-Steam user is told to reinstall them. The guards that exist stay; no extra work is
+  owed for retail protection alone.
 - Never report what is installed from memory. The installed build is always read from the exe on disk.
 - Never install a download whose size or SHA-256 does not match what GitHub reported.
 
@@ -98,9 +96,6 @@ All checked on 2026-12-20 against the live API and the owner's installs.
 1. *WPF* (chosen). The release box that doubles as a progress bar is a restyled combo box: a green rectangle
    under its text, in markup.
 2. *WinForms.* Lighter to start, but its combo box would have to be drawn by hand to show a fill behind the text.
-
-Both choices are the designer's call, not the owner's: the owner asked for "a lightweight C# Windows desktop
-application" and left the how open. The window layout below is the owner's.
 
 ## Design
 
@@ -213,9 +208,10 @@ There is no confirmation: only community files are replaced, and the newer relea
 ### Downloading
 
 To `%LocalAppData%\AutoUpdateGenerals\downloads\<tag>\<asset name>`, written as `<asset name>.part` and renamed
-when its size and SHA-256 match the release's. A mismatch deletes the file and reports an error. When it
+when its size and SHA-256 match the release's. A mismatch deletes the file and reports an error. A download
+that receives no bytes for 60 seconds stops with "Download was interrupted." and its `.part` file is deleted. When it
 finishes, the button becomes "Install". A verified zip left from an earlier run counts as downloaded.
-A zip is deleted once its install has been verified. Leftover `.part` files are deleted at startup.
+A zip is deleted once its install has been verified; if it cannot be deleted, the install still counts as verified. Leftover `.part` files are deleted at startup.
 
 ### Installing
 
@@ -226,14 +222,16 @@ A zip is deleted once its install has been verified. Leftover `.part` files are 
 3. Check that the community game exe in the game folder can be opened for writing. If not, stop with
    "Close the game and try again." Delete any `*.tmp` left in the game folder by an earlier interrupted install
    whose name matches a zip entry.
-4. Copy each unpacked file into the game folder: write it as `<name>.tmp`, then rename over the target.
+4. Copy each unpacked file into the game folder: write it as `<name>.tmp`, then rename over the target. The
+   community game exe is written last, so a failure part-way leaves the old exe beside its old files.
 5. Delete the temporary folder.
-6. Run detection again. If the hash equals the selected release's, the install is verified and the row is
-   refreshed. If not, the row shows "Install could not be verified" and the button offers "Install" again.
-7. Record the names of the files written, per game folder, in
+6. Record the names of the files written, per game folder, in
    `%LocalAppData%\AutoUpdateGenerals\installed-files.json`. Names add up across installs. Uninstall uses them.
+7. Run detection again. If the hash equals the selected release's, the install is verified and the row is
+   refreshed. If not, the row shows "Install could not be verified" and the button offers "Install" again.
 
-A failure part-way leaves a mix of old and new files. Step 6 reports that honestly and Install can be retried.
+A failure part-way leaves a mix of old and new files. After a failed install, re-install or uninstall the row
+reads the folder again and shows what is there, with the error as its status, and Install can be retried.
 An access-denied error says to run the app as administrator or pick a writable folder.
 
 ### Uninstalling
@@ -243,7 +241,8 @@ An "Uninstall" button at the right end of each row. It is enabled when a communi
 
 There is no confirmation box. Pressing it changes its text to "Confirm? 3...", then "Confirm? 2...", then
 "Confirm? 1...", one second each, and then back to "Uninstall". Pressing it again while it counts down
-confirms; letting it run out does nothing. Anything that makes the row busy or disables the button ends the
+confirms; letting it run out does nothing. A second click that comes less than 400 ms after the first is taken
+as part of a double-click and ignored. Anything that makes the row busy or disables the button ends the
 countdown. On confirming:
 
 1. Check that the community game exe can be opened for writing. If not, stop with "Close the game and try again."
@@ -252,12 +251,13 @@ countdown. On confirming:
    file, or that contains a path, is never removed.
 3. Delete each of those that exists, and any `<name>.tmp` beside it, clearing a read-only attribute first. The
    community game exe is deleted last, so a failure part-way still shows as installed and Uninstall can be retried.
-4. Forget the names recorded for this folder.
+4. Forget the names recorded for this folder. Names that cannot be forgotten are left behind; that does not fail
+   the uninstall.
 5. Run detection again. "Vanilla" means it worked. Anything else shows "Uninstall could not be verified" and
    stops here.
 6. Find the Steam app id: the folder must be `...\steamapps\common\<name>`, and an `appmanifest_*.acf` in
    that `steamapps` folder must name `<name>` as its `installdir`. If found, open `steam://validate/<appid>`
-   and show "Please wait for Steam to finish verifying files" (the owner's wording). If the folder is not a
+   and show "Please wait for Steam to finish verifying files". If the folder is not a
    Steam install, show "The mod has been removed, you will need to reinstall Vanilla files manually." If Steam cannot be started,
    show "Removed, but Steam could not be started. Verify the game files in Steam yourself."
 
@@ -267,8 +267,8 @@ under a second.
 ### Play buttons
 
 Two buttons at the bottom right of the window, under the rows: "Play Generals" and "Play Zero Hour".
-Each starts the game in its row's folder and is greyed out when no game is detected there or while that row
-is downloading, installing or uninstalling.
+Each starts the game in its row's folder, off the window's thread, and is greyed out when no game is detected
+there or while that row is checking, downloading, installing or uninstalling.
 
 | Detected | What Play starts |
 |---|---|
@@ -291,7 +291,8 @@ The status indicator is a small coloured dot with a short text, beside the Re-ch
 | Newer than latest release | green | "Newer than latest release" |
 | Newer release available | amber | no text: "New Version Available!" under the release box says it |
 | Downloading | blue | "Downloading 62%" |
-| Downloaded | amber | "Ready to install" |
+| Downloaded | amber | "Ready to install", only while the selected release is the one downloaded |
+| No releases | red | "No releases found." |
 | Installing | blue | "Installing 40%" |
 | Uninstalling | blue | "Uninstalling…" |
 | Uninstalled | amber | the Steam message from the section above, until the next check |
@@ -314,10 +315,10 @@ Play Generals, Play Zero Hour.
 
 - Look: a dark gunmetal window with one plate per game. The release box is an inset dark well that holds the fill, so it
   reads as a gauge. Play buttons are brass, the action button is green, and Uninstall turns
-  red while it asks for confirmation. The font is Bahnschrift, falling back to Segoe UI, and the title bar is coloured to
-  match where Windows 11 allows it.
-- The folder location cannot be typed in. Only Browse changes it. A long path is shortened with an ellipsis and
-  shown in full in a tooltip. With no folder it reads "No folder selected".
+  red while it asks for confirmation. The font is Bahnschrift, falling back to Segoe UI, and the title bar and the window
+  border are coloured to match where Windows 11 allows it.
+- The folder location cannot be typed in. Only Browse changes it. A long path that does not fit starts with an
+  ellipsis and keeps its end, and is shown in full in a tooltip. With no folder it reads "No folder selected".
 - Choosing a folder with Browse saves the path and re-checks that row.
 - Browse, Re-check and Uninstall are disabled while their row is downloading, installing or uninstalling.
 - The two rows work independently: one can download while the other installs.
@@ -353,7 +354,7 @@ Core is tested without the network or a real game folder:
 
 The window itself is checked by running the app against the real folders.
 
-## Left to the builder
+## Not specified
 
 - Class and file names inside each project, and how the view models are wired.
 - Exact colours, spacing and fonts, within the layout above.

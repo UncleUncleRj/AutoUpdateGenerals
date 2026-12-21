@@ -26,7 +26,7 @@ How long to wait for the window and for both rows to finish checking.
 Automation id of a button to invoke once, after the first check has finished (and after -Select).
 
 .PARAMETER Confirm
-With -Click: half a second after the click, check that the button reads "Confirm? ..." and invoke it again.
+With -Click: one second after the click (the app ignores a second click that comes sooner), check that the button reads "Confirm? ..." and invoke it again.
 
 .PARAMETER WaitFor
 "<automation id>=<text>": after clicking, wait until that element reads exactly that text, then print all lines.
@@ -196,7 +196,7 @@ try {
     if ($Click) {
         Invoke-Button $window $Click
         if ($Confirm) {
-            Start-Sleep -Milliseconds 500
+            Start-Sleep -Milliseconds 1000
             $label = (Get-Element $window $Click).Current.Name
             if (-not $label.StartsWith('Confirm?')) { throw "After the first click '$Click' reads '$label', not 'Confirm? ...'." }
             Invoke-Button $window $Click
@@ -226,6 +226,7 @@ try {
 finally {
     if ($process -and -not $process.HasExited) {
         [void]$process.CloseMainWindow()
-        if (-not $process.WaitForExit(5000)) { $process.Kill() }
+        # An install that is still copying files must be allowed to finish before the process is stopped.
+        if (-not $process.WaitForExit(60000)) { $process.Kill() }
     }
 }

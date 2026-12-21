@@ -27,15 +27,16 @@ public sealed class UpdateService(
         string expectedHash = release.CommitHash ?? await gitHub.GetCommitHashAsync(release.Tag);
 
         var names = await installer.InstallAsync(store.ZipPath(release.Tag, asset), asset, gameFolder, game, progress);
+        recorded.Add(gameFolder, names);
+
         var detected = InstallDetector.Detect(gameFolder, game);
         bool verified = string.Equals(detected.Commit?.Hash, expectedHash, StringComparison.OrdinalIgnoreCase);
 
         if (verified)
         {
-            store.Delete(release.Tag, asset);
+            DeleteZip(release.Tag, asset);
         }
 
-        recorded.Add(gameFolder, names);
         return new InstallOutcome(detected, verified);
     }
 
@@ -54,6 +55,18 @@ public sealed class UpdateService(
         var detected = InstallDetector.Detect(gameFolder, game);
         bool verified = detected.Kind == InstallKind.Vanilla;
         return new UninstallOutcome(detected, verified, verified ? steam.Verify(gameFolder) : null);
+    }
+
+    /// <summary>The install is already verified, so a zip that cannot be removed is only left behind.</summary>
+    private void DeleteZip(string tag, ReleaseAsset asset)
+    {
+        try
+        {
+            store.Delete(tag, asset);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     private static ReleaseAsset RequireAsset(Release release, GameDefinition game) =>

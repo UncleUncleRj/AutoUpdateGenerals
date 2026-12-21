@@ -178,6 +178,39 @@ public class DownloaderTests
     }
 
     [Fact]
+    public async Task A_stalled_download_is_interrupted_and_the_part_file_removed()
+    {
+        using var folder = new TestFolder();
+        var store = new DownloadStore(folder.Path);
+        byte[] body = RandomBody();
+        var asset = Asset(body);
+        var stub = Serving(() => new StalledContent(body, 5_000));
+        var downloader = new Downloader(new HttpClient(stub), store, TimeSpan.FromMilliseconds(300));
+
+        var ex = await Assert.ThrowsAsync<DownloadException>(() =>
+            downloader.DownloadAsync("t1", asset, null, CancellationToken.None)).WaitAsync(TimeSpan.FromSeconds(20));
+
+        Assert.Equal("Download was interrupted.", ex.Message);
+        Assert.False(File.Exists(store.PartPath("t1", asset)));
+        Assert.False(File.Exists(store.ZipPath("t1", asset)));
+    }
+
+    [Fact]
+    public async Task A_slow_but_steady_download_is_not_interrupted()
+    {
+        using var folder = new TestFolder();
+        var store = new DownloadStore(folder.Path);
+        byte[] body = RandomBody(40_000);
+        var asset = Asset(body);
+        var stub = Serving(() => new StalledContent(body, body.Length));
+        var downloader = new Downloader(new HttpClient(stub), store, TimeSpan.FromMilliseconds(300));
+
+        string path = await downloader.DownloadAsync("t1", asset, null, CancellationToken.None);
+
+        Assert.Equal(body, File.ReadAllBytes(path));
+    }
+
+    [Fact]
     public async Task A_stale_part_file_is_overwritten()
     {
         using var folder = new TestFolder();
@@ -208,6 +241,56 @@ public class DownloaderTests
 
         protected override Task<Stream> CreateContentReadStreamAsync() =>
             Task.FromResult<Stream>(new FaultyStream(body, afterBytes, onReached));
+    }
+
+    /// <summary>Serves the first <paramref name="afterBytes"/> bytes, then never returns another byte
+    /// until the read is cancelled.</summary>
+    private sealed class StalledContent(byte[] body, int afterBytes) : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+            stream.WriteAsync(body).AsTask();
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = body.Length;
+            return true;
+        }
+
+        protected override Task<Stream> CreateContentReadStreamAsync() =>
+            Task.FromResult<Stream>(new StalledStream(body, afterBytes));
+    }
+
+    private sealed class StalledStream(byte[] body, int afterBytes) : Stream
+    {
+        private int _position;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => body.Length;
+        public override long Position { get => _position; set => throw new NotSupportedException(); }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (_position >= body.Length) return 0;
+            if (_position >= afterBytes)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            await Task.Delay(20, cancellationToken);
+            int n = Math.Min(Math.Min(buffer.Length, 1_000), afterBytes - _position);
+            body.AsSpan(_position, n).CopyTo(buffer.Span);
+            _position += n;
+            return n;
+        }
+
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     private sealed class FaultyStream(byte[] body, int afterBytes, Action onReached) : Stream
