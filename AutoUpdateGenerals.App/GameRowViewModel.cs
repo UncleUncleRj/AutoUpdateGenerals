@@ -188,7 +188,20 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
 
     public bool CanUninstall => IdleAndDetected && UpdateRules.CanUninstall(_installed);
 
-    public string UninstallText { get => _uninstallText; private set => Set(ref _uninstallText, value); }
+    public string UninstallText
+    {
+        get => _uninstallText;
+        private set
+        {
+            if (Set(ref _uninstallText, value))
+            {
+                Notify(nameof(IsConfirmingUninstall));
+            }
+        }
+    }
+
+    /// <summary>True while the Uninstall button waits for its confirming click.</summary>
+    public bool IsConfirmingUninstall => _countdown is not null;
 
     public AsyncCommand PlayCommand { get; }
 

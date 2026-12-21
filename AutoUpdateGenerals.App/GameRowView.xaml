@@ -2,17 +2,22 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:AutoUpdateGenerals.App">
+    <Border Background="{StaticResource PlateBrush}"
+            BorderBrush="{StaticResource LineBrush}"
+            BorderThickness="1"
+            CornerRadius="2"
+            Padding="14">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="85" />
-            <ColumnDefinition Width="*" MinWidth="60" />
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="210" />
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="165" />
-            <ColumnDefinition Width="150" />
-            <ColumnDefinition Width="90" />
             <ColumnDefinition Width="100" />
+            <ColumnDefinition Width="*" MinWidth="220" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="236" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="150" />
+            <ColumnDefinition Width="120" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -21,26 +26,30 @@
 
         <TextBlock Grid.Column="0"
                    Style="{StaticResource RowText}"
+                   FontSize="20"
                    FontWeight="SemiBold"
+                   FontStretch="SemiCondensed"
                    Text="{Binding GameName}" />
 
         <TextBlock Grid.Column="1"
                    Style="{StaticResource RowText}"
-                   Margin="0,0,8,0"
+                   Margin="0,0,12,0"
+                   FontSize="12"
+                   Foreground="{StaticResource DustBrush}"
                    Text="{Binding FolderText}"
                    ToolTip="{Binding FolderTooltip}"
                    AutomationProperties.AutomationId="{Binding AutomationPrefix, StringFormat={}{0}.Folder, Mode=OneTime}" />
 
         <Button Grid.Column="2"
                 Style="{StaticResource RowButton}"
-                Margin="0,0,8,0"
+                Margin="0,0,12,0"
                 Content="Browse…"
                 Command="{Binding BrowseCommand}"
                 AutomationProperties.AutomationId="{Binding AutomationPrefix, StringFormat={}{0}.Browse, Mode=OneTime}" />
 
         <ComboBox Grid.Column="3"
                   Style="{StaticResource ReleaseBox}"
-                  Margin="0,0,8,0"
+                  Margin="0,0,12,0"
                   VerticalAlignment="Center"
                   ItemsSource="{Binding Releases}"
                   SelectedItem="{Binding SelectedRelease}"
@@ -56,14 +65,14 @@
 
         <TextBlock Grid.Row="1"
                    Grid.Column="3"
-                   Margin="0,2,8,0"
+                   Margin="0,4,12,0"
                    Style="{StaticResource NewVersionLabel}"
                    Text="New Version Available!"
                    AutomationProperties.AutomationId="{Binding AutomationPrefix, StringFormat={}{0}.NewVersion, Mode=OneTime}" />
 
         <Button Grid.Column="4"
                 Style="{StaticResource RowButton}"
-                Margin="0,0,8,0"
+                Margin="0,0,16,0"
                 Content="Re-check"
                 Command="{Binding RecheckCommand}"
                 AutomationProperties.AutomationId="{Binding AutomationPrefix, StringFormat={}{0}.Recheck, Mode=OneTime}" />
@@ -83,16 +92,19 @@
                    AutomationProperties.AutomationId="{Binding AutomationPrefix, StringFormat={}{0}.Installed, Mode=OneTime}" />
 
         <Button Grid.Column="7"
-                Style="{StaticResource RowButton}"
+                Style="{StaticResource ActionButton}"
+                MinWidth="96"
                 Margin="0,0,8,0"
                 Content="{Binding ActionText}"
                 Command="{Binding ActionCommand}"
                 AutomationProperties.AutomationId="{Binding AutomationPrefix, StringFormat={}{0}.Action, Mode=OneTime}" />
 
         <Button Grid.Column="8"
-                Style="{StaticResource RowButton}"
+                Style="{StaticResource UninstallButton}"
+                MinWidth="110"
                 Content="{Binding UninstallText}"
                 Command="{Binding UninstallCommand}"
                 AutomationProperties.AutomationId="{Binding AutomationPrefix, StringFormat={}{0}.Uninstall, Mode=OneTime}" />
     </Grid>
+    </Border>
 </UserControl>

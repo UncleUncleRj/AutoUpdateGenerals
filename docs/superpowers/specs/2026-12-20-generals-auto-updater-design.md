@@ -186,8 +186,8 @@ name. The entry for the installed build is marked "(installed)".
 - When a newer release is available (table above), the newest entry is shown in bold, in the list and in the
   closed box, and the line "New Version Available!" appears in green under the box. Otherwise nothing is bold
   and the line is hidden.
-- While its row is downloading or installing, the box is locked and a green fill grows from its left edge behind
-  the text: once from 0 to 100% for the download, and again for the install. The text stays readable over the fill.
+- While its row is downloading or installing, the box is locked and a green fill with a lime leading edge grows from its left edge behind
+  the text, easing to each new value: once from 0 to 100% for the download, and again for the install. The text stays readable over the fill.
 - The box is also locked while checking and when no game is detected.
 
 ### The action button
@@ -299,7 +299,7 @@ The status indicator is a small coloured dot with a short text, beside the Re-ch
 
 ### Window
 
-Fixed height, wide, resizable in width only. One row per game, left to right: game name, folder location,
+Fixed height, wide (1440 px by default, never narrower than 1320 px), resizable in width only. One row per game, left to right: game name, folder location,
 Browse, release box, Re-check, status, detected version, action button, Uninstall. Under the rows, at the right:
 Play Generals, Play Zero Hour.
 
@@ -312,6 +312,10 @@ Play Generals, Play Zero Hour.
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
+- Look: a dark gunmetal window with one plate per game. The release box is an inset dark well that holds the fill, so it
+  reads as a gauge. Play buttons are brass, the action button is green, and Uninstall turns
+  red while it asks for confirmation. The font is Bahnschrift, falling back to Segoe UI, and the title bar is coloured to
+  match where Windows 11 allows it.
 - The folder location cannot be typed in. Only Browse changes it. A long path is shortened with an ellipsis and
   shown in full in a tooltip. With no folder it reads "No folder selected".
 - Choosing a folder with Browse saves the path and re-checks that row.

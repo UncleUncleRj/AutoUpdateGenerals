@@ -4,31 +4,142 @@
              xmlns:local="clr-namespace:AutoUpdateGenerals.App">
     <Application.Resources>
 
-        <SolidColorBrush x:Key="GreyBrush" Color="#9E9E9E" />
-        <SolidColorBrush x:Key="RedBrush" Color="#C62828" />
-        <SolidColorBrush x:Key="GreenBrush" Color="#2E7D32" />
-        <SolidColorBrush x:Key="AmberBrush" Color="#F9A825" />
-        <SolidColorBrush x:Key="BlueBrush" Color="#1565C0" />
+        <!-- Surfaces and lines -->
+        <SolidColorBrush x:Key="GunmetalBrush" Color="#232B33" />
+        <SolidColorBrush x:Key="PlateBrush" Color="#2D3741" />
+        <SolidColorBrush x:Key="WellBrush" Color="#1B2229" />
+        <SolidColorBrush x:Key="LineBrush" Color="#4B5967" />
+        <SolidColorBrush x:Key="LineDimBrush" Color="#4B5967" Opacity="0.5" />
 
-        <SolidColorBrush x:Key="BoxBackgroundBrush" Color="White" />
-        <SolidColorBrush x:Key="BoxDisabledBrush" Color="#F0F0F0" />
-        <SolidColorBrush x:Key="BoxBorderBrush" Color="#ABADB3" />
-        <SolidColorBrush x:Key="BoxTextBrush" Color="#1B1B1B" />
-        <SolidColorBrush x:Key="ProgressFillBrush" Color="#8FD694" />
+        <!-- Text -->
+        <SolidColorBrush x:Key="PaperBrush" Color="#E8EBEE" />
+        <SolidColorBrush x:Key="DustBrush" Color="#9BA8B4" />
 
-        <!-- The strip of the release box that grows from the left edge as a download or install advances. -->
-        <Style x:Key="ReleaseBoxFill" TargetType="ProgressBar">
-            <Setter Property="Minimum" Value="0" />
-            <Setter Property="Maximum" Value="1" />
-            <Setter Property="Foreground" Value="{StaticResource ProgressFillBrush}" />
-            <Setter Property="IsHitTestVisible" Value="False" />
+        <!-- Signals -->
+        <SolidColorBrush x:Key="BrassBrush" Color="#D9A441" />
+        <SolidColorBrush x:Key="BrassHoverBrush" Color="#E6B85C" />
+        <SolidColorBrush x:Key="GoBrush" Color="#2F8442" />
+        <SolidColorBrush x:Key="GoHoverBrush" Color="#379A4D" />
+        <SolidColorBrush x:Key="LimeBrush" Color="#7BD88F" />
+        <SolidColorBrush x:Key="AlarmBrush" Color="#F0645A" />
+        <SolidColorBrush x:Key="AlarmFillBrush" Color="#C23B32" />
+        <SolidColorBrush x:Key="SignalBrush" Color="#5AA9E6" />
+
+        <FontFamily x:Key="PanelFont">Bahnschrift, Segoe UI</FontFamily>
+
+        <!-- Keyboard focus: a brass outline just outside the control. -->
+        <Style x:Key="BrassFocus">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Rectangle Margin="-3"
+                                   RadiusX="3"
+                                   RadiusY="3"
+                                   Stroke="{StaticResource BrassBrush}"
+                                   StrokeThickness="2"
+                                   SnapsToDevicePixels="True"
+                                   IsHitTestVisible="False" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ToolTip">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="FontFamily" Value="{StaticResource PanelFont}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{StaticResource PaperBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Border Background="{StaticResource WellBrush}"
+                                BorderBrush="{StaticResource LineBrush}"
+                                BorderThickness="1"
+                                CornerRadius="2"
+                                Padding="8,5">
+                            <ContentPresenter />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- A slim vertical scroll bar: a Line thumb on the Well. -->
+        <Style x:Key="QuietThumb" TargetType="Thumb">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="Bar" Background="{StaticResource LineBrush}" CornerRadius="2" Margin="1,0" />
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bar" Property="Background" Value="{StaticResource DustBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="QuietPage" TargetType="RepeatButton">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="ProgressBar">
-                        <Grid>
-                            <Border x:Name="PART_Track" />
-                            <Rectangle x:Name="PART_Indicator" HorizontalAlignment="Left" Fill="{TemplateBinding Foreground}" />
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ScrollBar">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Width" Value="10" />
+            <Setter Property="Background" Value="{StaticResource WellBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Border Background="{TemplateBinding Background}">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Style="{StaticResource QuietPage}" Command="ScrollBar.PageUpCommand" />
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Style="{StaticResource QuietPage}" Command="ScrollBar.PageDownCommand" />
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Style="{StaticResource QuietThumb}" />
+                                </Track.Thumb>
+                            </Track>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <local:FillWidthConverter x:Key="FillWidth" />
+        <local:InstalledEntryConverter x:Key="InstalledEntry" />
+
+        <!-- The fill that grows from the left edge of the release box; the lime edge marks how far it has got. -->
+        <Style x:Key="ReleaseBoxFill" TargetType="local:GlideBar">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="local:GlideBar">
+                        <Grid x:Name="Track">
+                            <Border HorizontalAlignment="Left"
+                                    Background="{StaticResource GoBrush}"
+                                    BorderBrush="{StaticResource LimeBrush}"
+                                    BorderThickness="0,0,2,0">
+                                <Border.Width>
+                                    <MultiBinding Converter="{StaticResource FillWidth}">
+                                        <Binding Path="Displayed" RelativeSource="{RelativeSource TemplatedParent}" />
+                                        <Binding Path="ActualWidth" ElementName="Track" />
+                                    </MultiBinding>
+                                </Border.Width>
+                            </Border>
                         </Grid>
                     </ControlTemplate>
                 </Setter.Value>
@@ -45,34 +156,80 @@
                         <Border Background="Transparent">
                             <Path HorizontalAlignment="Right"
                                   VerticalAlignment="Center"
-                                  Margin="0,0,7,0"
-                                  Data="M 0 0 L 4 4 L 8 0 Z"
-                                  Fill="{StaticResource BoxTextBrush}" />
+                                  Margin="0,0,10,0"
+                                  Data="M 0 0 L 4 4 L 8 0"
+                                  Stroke="{TemplateBinding Foreground}"
+                                  StrokeThickness="1.5" />
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
 
+        <Style x:Key="ReleaseItem" TargetType="ComboBoxItem">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="12,0,8,0" />
+            <Setter Property="Foreground" Value="{StaticResource PaperBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Grid SnapsToDevicePixels="True">
+                            <Border x:Name="Back" Background="Transparent" />
+                            <Rectangle x:Name="Bar" Width="2" HorizontalAlignment="Left" Fill="{StaticResource BrassBrush}" Visibility="Collapsed" />
+                            <ContentPresenter Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="Left"
+                                              VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{StaticResource PlateBrush}" />
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsHighlighted" Value="True" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Back" Property="Background" Value="{StaticResource PlateBrush}" />
+                                <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
+                            </MultiTrigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{StaticResource PlateBrush}" />
+                                <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Text, Converter={StaticResource InstalledEntry}}" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource LimeBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <!--
-            A drop-down that doubles as a progress bar: the fill sits behind the selected text, which keeps its dark
-            colour when the box is disabled. Row.Progress (0 to 1) sets the fill's width.
+            A drop-down that doubles as a progress bar: while its row works, a green fill grows from the left behind
+            the text, which stays Paper although the box is locked. Row.Progress (0 to 1) sets the fill.
         -->
         <Style x:Key="ReleaseBox" TargetType="ComboBox">
-            <Setter Property="Foreground" Value="{StaticResource BoxTextBrush}" />
-            <Setter Property="Padding" Value="6,3,24,3" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource BrassFocus}" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Foreground" Value="{StaticResource PaperBrush}" />
+            <Setter Property="Padding" Value="10,0,28,0" />
             <Setter Property="MaxDropDownHeight" Value="300" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource ReleaseItem}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ComboBox">
                         <Grid x:Name="Root" SnapsToDevicePixels="True">
                             <Border x:Name="Frame"
-                                    Background="{StaticResource BoxBackgroundBrush}"
-                                    BorderBrush="{StaticResource BoxBorderBrush}"
-                                    BorderThickness="1" />
-                            <ProgressBar Margin="1"
-                                         Style="{StaticResource ReleaseBoxFill}"
-                                         Value="{Binding Progress, Mode=OneWay}" />
+                                    Background="{StaticResource WellBrush}"
+                                    BorderBrush="{StaticResource LineBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="2" />
+                            <local:GlideBar Margin="1"
+                                            Style="{StaticResource ReleaseBoxFill}"
+                                            Value="{Binding Progress, Mode=OneWay}" />
                             <ContentPresenter Margin="{TemplateBinding Padding}"
                                               HorizontalAlignment="Left"
                                               VerticalAlignment="Center"
@@ -80,7 +237,8 @@
                                               Content="{TemplateBinding SelectionBoxItem}"
                                               ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                               ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" />
-                            <ToggleButton Style="{StaticResource ReleaseBoxToggle}"
+                            <ToggleButton x:Name="Arrow"
+                                          Style="{StaticResource ReleaseBoxToggle}"
                                           IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" />
                             <Popup x:Name="PART_Popup"
                                    Placement="Bottom"
@@ -88,9 +246,11 @@
                                    IsOpen="{TemplateBinding IsDropDownOpen}">
                                 <Border MinWidth="{Binding ActualWidth, ElementName=Root}"
                                         MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                                        Background="{StaticResource BoxBackgroundBrush}"
-                                        BorderBrush="{StaticResource BoxBorderBrush}"
-                                        BorderThickness="1">
+                                        Margin="0,2,0,0"
+                                        Background="{StaticResource WellBrush}"
+                                        BorderBrush="{StaticResource LineBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="2">
                                     <ScrollViewer>
                                         <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
                                     </ScrollViewer>
@@ -98,16 +258,21 @@
                             </Popup>
                         </Grid>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Frame" Property="Background" Value="{StaticResource BoxDisabledBrush}" />
-                            </Trigger>
                             <DataTrigger Binding="{Binding IsBusy}" Value="True">
-                                <Setter TargetName="Frame" Property="Background" Value="{StaticResource BoxBackgroundBrush}" />
+                                <Setter TargetName="Arrow" Property="Visibility" Value="Hidden" />
                             </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="{StaticResource DustBrush}" />
+                </Trigger>
+                <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource PaperBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
 
         <Style x:Key="RowText" TargetType="TextBlock">
@@ -115,52 +280,149 @@
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
 
+        <!-- Buttons share one template; each style picks the face and what hover, press and disabled look like. -->
+        <ControlTemplate x:Key="PanelButtonTemplate" TargetType="Button">
+            <Border x:Name="Face"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="2"
+                    SnapsToDevicePixels="True">
+                <ContentPresenter x:Name="Label"
+                                  Margin="{TemplateBinding Padding}"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  RecognizesAccessKey="True" />
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter TargetName="Label" Property="Opacity" Value="0.6" />
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
         <Style x:Key="RowButton" TargetType="Button">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource BrassFocus}" />
+            <Setter Property="Template" Value="{StaticResource PanelButtonTemplate}" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Padding" Value="10,3" />
+            <Setter Property="Height" Value="30" />
             <Setter Property="MinWidth" Value="70" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Background" Value="{StaticResource PlateBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource PaperBrush}" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="{StaticResource PaperBrush}" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{StaticResource WellBrush}" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Background" Value="{StaticResource PlateBrush}" />
+                    <Setter Property="BorderBrush" Value="{StaticResource LineDimBrush}" />
+                    <Setter Property="Foreground" Value="{StaticResource DustBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- While the Uninstall button waits for its confirming click it turns alarm red. -->
+        <Style x:Key="UninstallButton" TargetType="Button" BasedOn="{StaticResource RowButton}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsConfirmingUninstall}" Value="True">
+                    <Setter Property="Background" Value="{StaticResource AlarmFillBrush}" />
+                    <Setter Property="Foreground" Value="White" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="ActionButton" TargetType="Button" BasedOn="{StaticResource RowButton}">
+            <Setter Property="Background" Value="{StaticResource GoBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource GoBrush}" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource GoHoverBrush}" />
+                    <Setter Property="BorderBrush" Value="{StaticResource GoHoverBrush}" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{StaticResource GoBrush}" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Background" Value="{StaticResource PlateBrush}" />
+                    <Setter Property="BorderBrush" Value="{StaticResource LineDimBrush}" />
+                    <Setter Property="Foreground" Value="{StaticResource DustBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="PlayButton" TargetType="Button" BasedOn="{StaticResource RowButton}">
+            <Setter Property="Height" Value="36" />
+            <Setter Property="MinWidth" Value="150" />
+            <Setter Property="Padding" Value="18,0" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Background" Value="{StaticResource BrassBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BrassBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource WellBrush}" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource BrassHoverBrush}" />
+                    <Setter Property="BorderBrush" Value="{StaticResource BrassHoverBrush}" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{StaticResource BrassBrush}" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Background" Value="{StaticResource PlateBrush}" />
+                    <Setter Property="BorderBrush" Value="{StaticResource LineDimBrush}" />
+                    <Setter Property="Foreground" Value="{StaticResource DustBrush}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <Style x:Key="StatusDot" TargetType="Ellipse">
-            <Setter Property="Width" Value="12" />
-            <Setter Property="Height" Value="12" />
-            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Width" Value="9" />
+            <Setter Property="Height" Value="9" />
+            <Setter Property="Margin" Value="0,0,8,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Fill" Value="{StaticResource GreyBrush}" />
+            <Setter Property="Fill" Value="{StaticResource DustBrush}" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding StatusKind}" Value="NotDetected">
-                    <Setter Property="Fill" Value="{StaticResource RedBrush}" />
+                    <Setter Property="Fill" Value="{StaticResource AlarmBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding StatusKind}" Value="UpToDate">
-                    <Setter Property="Fill" Value="{StaticResource GreenBrush}" />
+                    <Setter Property="Fill" Value="{StaticResource LimeBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding StatusKind}" Value="NewerAvailable">
-                    <Setter Property="Fill" Value="{StaticResource AmberBrush}" />
+                    <Setter Property="Fill" Value="{StaticResource BrassBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding StatusKind}" Value="Working">
-                    <Setter Property="Fill" Value="{StaticResource BlueBrush}" />
+                    <Setter Property="Fill" Value="{StaticResource SignalBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding StatusKind}" Value="Ready">
-                    <Setter Property="Fill" Value="{StaticResource AmberBrush}" />
+                    <Setter Property="Fill" Value="{StaticResource BrassBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding StatusKind}" Value="Error">
-                    <Setter Property="Fill" Value="{StaticResource RedBrush}" />
+                    <Setter Property="Fill" Value="{StaticResource AlarmBrush}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
 
         <Style x:Key="InstalledLabel" TargetType="TextBlock" BasedOn="{StaticResource RowText}">
-            <Setter Property="Foreground" Value="{StaticResource RedBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource AlarmBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsDetected}" Value="True">
-                    <Setter Property="Foreground" Value="{StaticResource GreenBrush}" />
+                    <Setter Property="Foreground" Value="{StaticResource LimeBrush}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
 
         <Style x:Key="NewVersionLabel" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource GreenBrush}" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{StaticResource LimeBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="Visibility" Value="Hidden" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsNewVersionAvailable}" Value="True">

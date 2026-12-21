@@ -3,21 +3,25 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:AutoUpdateGenerals.App"
         Title="Generals Auto-Updater"
-        Width="1250"
-        MinWidth="1050"
+        Width="1440"
+        MinWidth="1320"
         SizeToContent="Height"
+        Background="{StaticResource GunmetalBrush}"
+        Foreground="{StaticResource PaperBrush}"
+        FontFamily="{StaticResource PanelFont}"
+        FontSize="13"
         Loaded="OnLoaded"
         Closing="OnClosing">
-    <StackPanel Margin="12">
+    <StackPanel Margin="14">
         <local:GameRowView DataContext="{Binding Generals}" />
-        <local:GameRowView DataContext="{Binding ZeroHour}" Margin="0,4,0,0" />
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
-            <Button Style="{StaticResource RowButton}"
-                    Margin="0,0,8,0"
+        <local:GameRowView DataContext="{Binding ZeroHour}" Margin="0,10,0,0" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Style="{StaticResource PlayButton}"
+                    Margin="0,0,12,0"
                     Content="{Binding Generals.PlayText}"
                     Command="{Binding Generals.PlayCommand}"
                     AutomationProperties.AutomationId="Generals.Play" />
-            <Button Style="{StaticResource RowButton}"
+            <Button Style="{StaticResource PlayButton}"
                     Content="{Binding ZeroHour.PlayText}"
                     Command="{Binding ZeroHour.PlayCommand}"
                     AutomationProperties.AutomationId="ZeroHour.Play" />
