@@ -40,4 +40,20 @@ public static class TestGame
         game.Write("generalsv.exe", FakeExe.Build(OldHash, OldTime));
         return game;
     }
+
+    /// <summary>Builds <c>steamapps\common\installDir</c> plus a matching appmanifest under root; returns the game folder.</summary>
+    public static string SteamLayout(TestFolder root, string installDir, string appId)
+    {
+        string gameFolder = System.IO.Path.Combine(root.Path, "steamapps", "common", installDir);
+        Directory.CreateDirectory(gameFolder);
+        string manifest = "\"AppState\"\n{\n"
+            + $"\t\"appid\"\t\t\"{appId}\"\n"
+            + "\t\"Universe\"\t\t\"1\"\n"
+            + $"\t\"name\"\t\t\"{installDir}\"\n"
+            + "\t\"StateFlags\"\t\t\"4\"\n"
+            + $"\t\"installdir\"\t\t\"{installDir}\"\n"
+            + "}\n";
+        File.WriteAllText(System.IO.Path.Combine(root.Path, "steamapps", $"appmanifest_{appId}.acf"), manifest);
+        return gameFolder;
+    }
 }
