@@ -4,22 +4,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-No code exists yet. The repository holds this file and the design:
-[docs/superpowers/specs/2026-12-20-generals-auto-updater-design.md](docs/superpowers/specs/2026-12-20-generals-auto-updater-design.md).
-The design is the source of truth for behaviour, window layout and state tables. Read it before building or
-changing anything, and change it when a decision changes.
+Being built task by task on branch `build-updater`, following the plan in
+[docs/superpowers/plans/2026-12-20-generals-auto-updater.md](docs/superpowers/plans/2026-12-20-generals-auto-updater.md).
+Core is built and tested first; `AutoUpdateGenerals.App` is still the WPF template until the plan's window tasks.
 
-When the solution is scaffolded, replace the "Planned commands" section with commands that have been run, and
-delete this section.
+The design in
+[docs/superpowers/specs/2026-12-20-generals-auto-updater-design.md](docs/superpowers/specs/2026-12-20-generals-auto-updater-design.md)
+is the source of truth for behaviour, window layout and exact UI text. Read it before changing anything, and
+change it when a decision changes.
 
 ## What this is
 
 A Windows desktop app (C#, WPF) for one person's machine. It has one row each for Command & Conquer: Generals
 and Zero Hour. Each row shows the game folder, the community build installed there, and a drop-down of the
 releases of `TheSuperHackers/GeneralsGameCode`; it downloads and installs the selected release in the background.
-An Uninstall button removes the community files and starts Steam's integrity check.
+An Uninstall button removes the community files and starts Steam's integrity check. Two Play buttons start each game.
 
-## Planned layout
+## Layout
 
 | Project | Kind | Holds |
 |---|---|---|
@@ -27,21 +28,26 @@ An Uninstall button removes the community files and starts Steam's integrity che
 | `AutoUpdateGenerals.App` | WPF app | the window and one view model per game row |
 | `AutoUpdateGenerals.Tests` | xUnit | tests for Core, with no network and no real game folder |
 
-All three target `net10.0-windows`. The implementation plan is
-[docs/superpowers/plans/2026-12-20-generals-auto-updater.md](docs/superpowers/plans/2026-12-20-generals-auto-updater.md).
+All three target `net10.0-windows`. The solution file is `AutoUpdateGenerals.slnx`.
 
 No third-party packages in Core or App. Everything that can be decided without a window belongs in Core, so it
 can be tested: which build is installed, whether a newer release exists, what the action button offers.
 
-## Planned commands
+How Core fits together: `InstallDetector` reads a game folder (`CommitScanner` finds the commit in the exe).
+`ReleaseFeed` shares one `GitHubClient` fetch between both rows. `UpdateRules` holds every decision and every
+status and button text, as pure functions. `Downloader` and `DownloadStore` fetch and verify a zip. `Installer`
+and `Uninstaller` change the game folder. `UpdateService` chains them and detects again afterwards.
 
-Not yet run; the projects do not exist.
+## Commands
 
 ```powershell
-dotnet build
+dotnet build      # must show 0 warnings: TreatWarningsAsErrors is on
 dotnet test
 dotnet test --filter "FullyQualifiedName~<TestClassOrMethodName>"   # one test
 dotnet run --project AutoUpdateGenerals.App
+
+# Opt-in live test: downloads a real release (about 31 MB) and installs it into a temp folder.
+$env:AUG_LIVE = '1'; dotnet test --filter "FullyQualifiedName~LiveSmokeTests"; Remove-Item Env:AUG_LIVE
 ```
 
 The machine has .NET SDKs 7.0, 8.0 and 11.0 and the .NET 10 desktop runtime, but no .NET 10 SDK. The 11.0 SDK
@@ -93,3 +99,14 @@ Checked against the live GitHub API and real installs on 2026-12-20. These are n
   HTTP handler. Saved samples of the real API responses serve as fixtures.
 - Running the app against the real game folders changes them. Do that only when asked to.
 - The Bash tool here is Git Bash: it has `curl` and `unzip` but no `strings`.
+- Any file name taken from a zip or from `installed-files.json` goes through `SafeFileName.IsPlain` before it
+  touches a game folder. Windows strips trailing dots and spaces (`Generals.exe.` is `Generals.exe`), and
+  `Path.Combine` drops the folder for a name like `C:x`.
+- Test helpers, to reuse: `TestFolder` (temp folder), `StubHandler` (fake HTTP), `FakeExe` (bytes with an
+  embedded commit; `BuildLikeRelease` mirrors a real exe), `TestGame` (fake game folder, zip and Steam layout),
+  `ListProgress`.
+- A test that holds a file open cannot mimic a running game, which locks its exe through a mapped image. Such
+  tests prove the refusal path, not that a running game is noticed.
+- Run the live test after changing detection or install. The unit tests once passed while the scanner could
+  not read a real exe.
+- One public type per file, named after the type.
