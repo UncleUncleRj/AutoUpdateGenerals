@@ -191,4 +191,98 @@ public class InstallerTests
         Assert.False(File.Exists(Path.Combine(game.Path, "sub")));
         Assert.False(Directory.Exists(Path.Combine(game.Path, "sub")));
     }
+
+    [Theory]
+    [InlineData("Generals.exe.")]
+    [InlineData("Generals.exe ")]
+    [InlineData("Generals.exe:x")]
+    [InlineData("INI.big.")]
+    [InlineData("C:evil.exe")]
+    [InlineData("NUL")]
+    [InlineData("GENERA~1.EXE")]
+    public async Task Names_that_windows_would_normalise_are_refused_before_any_write(string entry)
+    {
+        using var game = Game();
+        using var downloads = new TestFolder();
+        string exe = Path.Combine(game.Path, "generalsv.exe");
+        byte[] oldExe = File.ReadAllBytes(exe);
+        var before = Directory.GetFileSystemEntries(game.Path).Order().ToArray();
+        var (zip, asset) = Zip(downloads, ("generalsv.exe", NewExe), (entry, [9]));
+
+        var ex = await Assert.ThrowsAsync<InstallException>(() => Install(zip, asset, game.Path));
+
+        Assert.Equal($"The release contains a file name that is not allowed ({entry}). Nothing was installed.", ex.Message);
+        Assert.Equal(oldExe, File.ReadAllBytes(exe));
+        Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(Path.Combine(game.Path, "INI.big")));
+        Assert.Equal(new byte[] { 4, 5, 6 }, File.ReadAllBytes(Path.Combine(game.Path, "Generals.exe")));
+        Assert.Equal(before, Directory.GetFileSystemEntries(game.Path).Order().ToArray());
+        Assert.False(File.Exists(Path.Combine(Directory.GetCurrentDirectory(), "evil.exe")));
+    }
+
+    [Fact]
+    public async Task A_zip_that_is_not_an_archive_is_reported_and_kept()
+    {
+        using var game = Game();
+        using var downloads = new TestFolder();
+        byte[] junk = new byte[500];
+        new Random(1).NextBytes(junk);
+        string zip = downloads.Write("junk.zip", junk);
+        var asset = new ReleaseAsset("junk.zip", junk.Length,
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(junk)), new Uri("https://example.invalid/junk.zip"));
+
+        var ex = await Assert.ThrowsAsync<InstallException>(() => Install(zip, asset, game.Path));
+
+        Assert.Equal("The release file could not be opened. Nothing was installed.", ex.Message);
+        Assert.True(File.Exists(zip));
+    }
+
+    [Fact]
+    public async Task Temp_folder_is_empty_after_a_successful_install()
+    {
+        using var game = Game();
+        using var downloads = new TestFolder();
+        using var temp = new TestFolder();
+        var (zip, asset) = Zip(downloads, ("generalsv.exe", NewExe), ("DebugWindow.dll", [1]));
+
+        await new Installer(temp.Path).InstallAsync(zip, asset, game.Path, Generals, null);
+
+        Assert.Empty(Directory.GetFileSystemEntries(temp.Path));
+    }
+
+    [Fact]
+    public async Task Temp_folder_is_empty_after_a_failed_install()
+    {
+        using var game = Game();
+        using var downloads = new TestFolder();
+        using var temp = new TestFolder();
+        string dll = game.Write("DebugWindow.dll", [0]);
+        var (zip, asset) = Zip(downloads, ("generalsv.exe", NewExe), ("DebugWindow.dll", [1]));
+
+        using (new FileStream(dll, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            await Assert.ThrowsAsync<InstallException>(() => new Installer(temp.Path).InstallAsync(zip, asset, game.Path, Generals, null));
+        }
+
+        Assert.Empty(Directory.GetFileSystemEntries(temp.Path));
+    }
+
+    [Fact]
+    public async Task Read_only_running_game_is_reported_and_nothing_changes()
+    {
+        using var game = Game();
+        using var downloads = new TestFolder();
+        string exe = Path.Combine(game.Path, "generalsv.exe");
+        byte[] oldExe = File.ReadAllBytes(exe);
+        File.SetAttributes(exe, FileAttributes.ReadOnly);
+        var (zip, asset) = Zip(downloads, ("generalsv.exe", NewExe), ("DebugWindow.dll", [1]));
+
+        using (new FileStream(exe, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var ex = await Assert.ThrowsAsync<InstallException>(() => Install(zip, asset, game.Path));
+            Assert.Equal("Close the game and try again.", ex.Message);
+        }
+
+        Assert.False(File.Exists(Path.Combine(game.Path, "DebugWindow.dll")));
+        Assert.Equal(oldExe, File.ReadAllBytes(exe));
+    }
 }

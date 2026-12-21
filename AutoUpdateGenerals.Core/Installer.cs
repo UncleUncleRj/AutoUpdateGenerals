@@ -3,9 +3,11 @@ using System.IO.Compression;
 namespace AutoUpdateGenerals.Core;
 
 /// <summary>Unpacks a verified release zip into a game folder, never touching retail files.</summary>
-public sealed class Installer
+public sealed class Installer(string? tempRoot = null)
 {
     private const int BufferSize = 81920;
+    private const string AdminMessage = "Cannot write to the game folder. Run the app as administrator or choose a folder you can write to.";
+    private readonly string _tempRoot = tempRoot ?? Path.Combine(Path.GetTempPath(), "AutoUpdateGenerals");
 
     public async Task<IReadOnlyList<string>> InstallAsync(
         string zipPath, ReleaseAsset asset, string gameFolder, GameDefinition game, IProgress<OperationProgress>? progress)
@@ -21,10 +23,10 @@ public sealed class Installer
             throw new InstallException("The downloaded file was damaged and has been removed. Download it again.");
         }
 
-        string tempFolder = Path.Combine(Path.GetTempPath(), "AutoUpdateGenerals", Guid.NewGuid().ToString("N"));
+        string tempFolder = Path.Combine(_tempRoot, Guid.NewGuid().ToString("N"));
         try
         {
-            using var archive = ZipFile.OpenRead(zipPath);
+            using var archive = OpenArchive(zipPath);
             var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in archive.Entries)
             {
@@ -32,6 +34,11 @@ public sealed class Installer
                 if (name.Length == 0)
                 {
                     continue;
+                }
+
+                if (!SafeFileName.IsPlain(name))
+                {
+                    throw NotAllowed(name);
                 }
 
                 if (RetailFiles.IsRetail(name))
@@ -43,9 +50,17 @@ public sealed class Installer
             }
 
             string communityExe = Path.Combine(gameFolder, game.CommunityExe);
-            if (File.Exists(communityExe) && !CanWrite(communityExe))
+            string fullGame = Path.GetFullPath(gameFolder);
+            string fullTemp = Path.GetFullPath(tempFolder);
+            foreach (string name in entries.Keys)
             {
-                throw new InstallException("Close the game and try again.");
+                RequireDirectlyIn(fullGame, name);
+                RequireDirectlyIn(fullTemp, name);
+            }
+
+            if (File.Exists(communityExe))
+            {
+                EnsureNotRunning(communityExe);
             }
 
             Directory.CreateDirectory(tempFolder);
@@ -84,7 +99,7 @@ public sealed class Installer
         }
         catch (UnauthorizedAccessException ex)
         {
-            throw new InstallException("Cannot write to the game folder. Run the app as administrator or choose a folder you can write to.", ex);
+            throw new InstallException(AdminMessage, ex);
         }
         catch (IOException ex)
         {
@@ -111,21 +126,65 @@ public sealed class Installer
         return cut < 0 ? entryName : entryName[(cut + 1)..];
     }
 
-    private static bool CanWrite(string path)
+    private static InstallException NotAllowed(string name) =>
+        new($"The release contains a file name that is not allowed ({name}). Nothing was installed.");
+
+    private static void RequireDirectlyIn(string fullFolder, string name)
+    {
+        string full = Path.GetFullPath(Path.Combine(fullFolder, name));
+        string? dir = Path.GetDirectoryName(full);
+        if (dir is null
+            || !string.Equals(Path.TrimEndingDirectorySeparator(dir), Path.TrimEndingDirectorySeparator(fullFolder), StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(Path.GetFileName(full), name, StringComparison.OrdinalIgnoreCase))
+        {
+            throw NotAllowed(name);
+        }
+    }
+
+    private static ZipArchive OpenArchive(string zipPath)
     {
         try
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None);
-            return true;
+            return ZipFile.OpenRead(zipPath);
+        }
+        catch (InvalidDataException ex)
+        {
+            throw new InstallException("The release file could not be opened. Nothing was installed.", ex);
+        }
+    }
+
+    private static void EnsureNotRunning(string exe)
+    {
+        var attributes = File.GetAttributes(exe);
+        if ((attributes & FileAttributes.ReadOnly) != 0)
+        {
+            File.SetAttributes(exe, attributes & ~FileAttributes.ReadOnly);
+        }
+
+        try
+        {
+            using var stream = new FileStream(exe, FileMode.Open, FileAccess.Write, FileShare.None);
         }
         catch (IOException)
         {
-            return false;
+            RestoreAttributes(exe, attributes);
+            throw new InstallException("Close the game and try again.");
         }
         catch (UnauthorizedAccessException)
         {
-            // A read-only file is replaced later after its attribute is cleared; only a sharing violation means "running".
-            return (File.GetAttributes(path) & FileAttributes.ReadOnly) != 0;
+            RestoreAttributes(exe, attributes);
+            throw;
+        }
+    }
+
+    private static void RestoreAttributes(string path, FileAttributes attributes)
+    {
+        try
+        {
+            File.SetAttributes(path, attributes);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
         }
     }
 
