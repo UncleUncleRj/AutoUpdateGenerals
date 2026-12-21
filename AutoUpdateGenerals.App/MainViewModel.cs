@@ -24,6 +24,19 @@ public sealed class MainViewModel
 
     public GameRowViewModel ZeroHour { get; }
 
+    /// <summary>
+    /// Asks running downloads to stop. Returns true while any row still has an operation to finish, in which case
+    /// the window waits for <see cref="WhenIdleAsync"/> before closing.
+    /// </summary>
+    public bool BeginShutdown()
+    {
+        Generals.CancelDownload();
+        ZeroHour.CancelDownload();
+        return Generals.IsOperationRunning || ZeroHour.IsOperationRunning;
+    }
+
+    public Task WhenIdleAsync() => Task.WhenAll(Generals.WhenIdleAsync(), ZeroHour.WhenIdleAsync());
+
     /// <summary>Clears leftover partial downloads, loads the settings and folders, then checks both rows at once.</summary>
     public async Task StartAsync()
     {

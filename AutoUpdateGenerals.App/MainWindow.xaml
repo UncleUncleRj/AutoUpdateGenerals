@@ -6,7 +6,8 @@
         Width="1250"
         MinWidth="1050"
         SizeToContent="Height"
-        Loaded="OnLoaded">
+        Loaded="OnLoaded"
+        Closing="OnClosing">
     <StackPanel Margin="12">
         <local:GameRowView DataContext="{Binding Generals}" />
         <local:GameRowView DataContext="{Binding ZeroHour}" Margin="0,4,0,0" />

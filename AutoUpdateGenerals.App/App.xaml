@@ -10,6 +10,106 @@
         <SolidColorBrush x:Key="AmberBrush" Color="#F9A825" />
         <SolidColorBrush x:Key="BlueBrush" Color="#1565C0" />
 
+        <SolidColorBrush x:Key="BoxBackgroundBrush" Color="White" />
+        <SolidColorBrush x:Key="BoxDisabledBrush" Color="#F0F0F0" />
+        <SolidColorBrush x:Key="BoxBorderBrush" Color="#ABADB3" />
+        <SolidColorBrush x:Key="BoxTextBrush" Color="#1B1B1B" />
+        <SolidColorBrush x:Key="ProgressFillBrush" Color="#8FD694" />
+
+        <!-- The strip of the release box that grows from the left edge as a download or install advances. -->
+        <Style x:Key="ReleaseBoxFill" TargetType="ProgressBar">
+            <Setter Property="Minimum" Value="0" />
+            <Setter Property="Maximum" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource ProgressFillBrush}" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid>
+                            <Border x:Name="PART_Track" />
+                            <Rectangle x:Name="PART_Indicator" HorizontalAlignment="Left" Fill="{TemplateBinding Foreground}" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ReleaseBoxToggle" TargetType="ToggleButton">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="ClickMode" Value="Press" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border Background="Transparent">
+                            <Path HorizontalAlignment="Right"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,7,0"
+                                  Data="M 0 0 L 4 4 L 8 0 Z"
+                                  Fill="{StaticResource BoxTextBrush}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!--
+            A drop-down that doubles as a progress bar: the fill sits behind the selected text, which keeps its dark
+            colour when the box is disabled. Row.Progress (0 to 1) sets the fill's width.
+        -->
+        <Style x:Key="ReleaseBox" TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{StaticResource BoxTextBrush}" />
+            <Setter Property="Padding" Value="6,3,24,3" />
+            <Setter Property="MaxDropDownHeight" Value="300" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid x:Name="Root" SnapsToDevicePixels="True">
+                            <Border x:Name="Frame"
+                                    Background="{StaticResource BoxBackgroundBrush}"
+                                    BorderBrush="{StaticResource BoxBorderBrush}"
+                                    BorderThickness="1" />
+                            <ProgressBar Margin="1"
+                                         Style="{StaticResource ReleaseBoxFill}"
+                                         Value="{Binding Progress, Mode=OneWay}" />
+                            <ContentPresenter Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="Left"
+                                              VerticalAlignment="Center"
+                                              IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" />
+                            <ToggleButton Style="{StaticResource ReleaseBoxToggle}"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <Popup x:Name="PART_Popup"
+                                   Placement="Bottom"
+                                   Focusable="False"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}">
+                                <Border MinWidth="{Binding ActualWidth, ElementName=Root}"
+                                        MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                        Background="{StaticResource BoxBackgroundBrush}"
+                                        BorderBrush="{StaticResource BoxBorderBrush}"
+                                        BorderThickness="1">
+                                    <ScrollViewer>
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Frame" Property="Background" Value="{StaticResource BoxDisabledBrush}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="{StaticResource BoxBackgroundBrush}" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="RowText" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />

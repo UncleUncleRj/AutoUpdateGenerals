@@ -39,6 +39,7 @@
                 AutomationProperties.AutomationId="{Binding AutomationPrefix, StringFormat={}{0}.Browse, Mode=OneTime}" />
 
         <ComboBox Grid.Column="3"
+                  Style="{StaticResource ReleaseBox}"
                   Margin="0,0,8,0"
                   VerticalAlignment="Center"
                   ItemsSource="{Binding Releases}"
@@ -71,6 +72,7 @@
             <Ellipse Style="{StaticResource StatusDot}" />
             <TextBlock Style="{StaticResource RowText}"
                        Text="{Binding StatusText}"
+                       ToolTip="{Binding StatusTooltip}"
                        AutomationProperties.AutomationId="{Binding AutomationPrefix, StringFormat={}{0}.Status, Mode=OneTime}" />
         </StackPanel>
 

@@ -6,7 +6,10 @@ using AutoUpdateGenerals.Core;
 
 namespace AutoUpdateGenerals.App;
 
-/// <summary>One game's row: its folder, release list, status and buttons. Properties change on the UI thread only.</summary>
+/// <summary>
+/// One game's row: its folder, release list, status and buttons. Properties change on the UI thread only;
+/// disk and network work runs on background threads and reports back through awaits and <see cref="Progress{T}"/>.
+/// </summary>
 public sealed class GameRowViewModel : INotifyPropertyChanged
 {
     private const string CheckingText = "Checking…";
@@ -23,9 +26,18 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
     private InstalledBuild _installed = new(InstallKind.NotDetected);
     private IReadOnlyList<Release> _allReleases = [];
     private PlayTarget? _playTarget;
+    private ActionKind _action = ActionKind.None;
     private bool _checking = true;
     private int _generation;
+    private int _activeChecks;
     private bool _rebuilding;
+
+    private CancellationTokenSource? _operationCancel;
+    private Task? _operation;
+    private int _operationId;
+    private OperationPhase _phase;
+    private int _lastPercent;
+    private CancellationTokenSource? _countdown;
 
     private ReleaseItem? _selectedRelease;
     private bool _isNewVersionAvailable;
@@ -55,8 +67,8 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
 
         BrowseCommand = new AsyncCommand(() => RunSafely(BrowseAsync), () => !IsBusy);
         RecheckCommand = new AsyncCommand(() => RunSafely(() => CheckAsync(force: true)), () => !IsBusy);
-        ActionCommand = new AsyncCommand(() => Task.CompletedTask, () => CanAct);
-        UninstallCommand = new AsyncCommand(() => Task.CompletedTask, () => CanUninstall);
+        ActionCommand = new AsyncCommand(ActionAsync, () => CanAct);
+        UninstallCommand = new AsyncCommand(UninstallClickedAsync, () => CanUninstall);
         PlayCommand = new AsyncCommand(() => RunSafely(PlayAsync), () => CanPlay);
 
         SetFolder(_settings.FolderFor(game.Kind));
@@ -99,19 +111,50 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
 
     public StatusKind StatusKind { get => _statusKind; private set => Set(ref _statusKind, value); }
 
-    public string StatusText { get => _statusText; private set => Set(ref _statusText, value); }
+    public string StatusText
+    {
+        get => _statusText;
+        private set
+        {
+            if (Set(ref _statusText, value))
+            {
+                Notify(nameof(StatusTooltip));
+            }
+        }
+    }
+
+    /// <summary>The full status text, for when the row is too narrow to show it; null when there is none.</summary>
+    public string? StatusTooltip => string.IsNullOrEmpty(_statusText) ? null : _statusText;
 
     public string ActionText { get => _actionText; private set => Set(ref _actionText, value); }
 
     public bool CanAct { get => _canAct; private set { if (Set(ref _canAct, value)) ActionCommand.RaiseCanExecuteChanged(); } }
 
-    public bool IsBusy { get => _isBusy; private set { if (Set(ref _isBusy, value)) RaiseDerived(); } }
+    public bool IsBusy
+    {
+        get => _isBusy;
+        private set
+        {
+            if (Set(ref _isBusy, value))
+            {
+                if (value)
+                {
+                    EndCountdown();
+                }
 
-    /// <summary>Fill of the release box, 0 to 1.</summary>
+                RaiseDerived();
+            }
+        }
+    }
+
+    /// <summary>Fill of the release box, 0 to 1. Zero unless a download or install is running.</summary>
     public double Progress { get => _progress; private set => Set(ref _progress, value); }
 
     /// <summary>True when the release box can be used: a game is detected and the row is idle.</summary>
     public bool CanChoose => IsDetected && !_checking && !IsBusy;
+
+    /// <summary>True while a download, install or uninstall is running.</summary>
+    public bool IsOperationRunning => _operation is not null;
 
     public AsyncCommand BrowseCommand { get; }
 
@@ -134,24 +177,38 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
     /// <summary>Sets the game folder shown in the row. Does not check it.</summary>
     internal void SetFolder(string? folder)
     {
+        EndCountdown();
         _folder = string.IsNullOrWhiteSpace(folder) ? null : folder;
         FolderText = _folder ?? "No folder selected";
         FolderTooltip = _folder;
     }
 
+    /// <summary>Shows an error in the status. A check that is still running keeps the row locked until it ends.</summary>
     internal void ShowError(string message)
     {
-        _checking = false;
+        if (_activeChecks == 0)
+        {
+            _checking = false;
+        }
+
         SetStatus(StatusKind.Error, message);
         RaiseDerived();
     }
+
+    /// <summary>Asks a running download to stop. It deletes its partial file as it ends.</summary>
+    internal void CancelDownload() => _operationCancel?.Cancel();
+
+    /// <summary>Completes when no download, install or uninstall is running.</summary>
+    internal Task WhenIdleAsync() => _operation ?? Task.CompletedTask;
 
     /// <summary>Detects the installed build, fetches the releases and brings the whole row up to date.</summary>
     public async Task CheckAsync(bool force)
     {
         int generation = ++_generation;
+        _activeChecks++;
         try
         {
+            EndCountdown();
             _checking = true;
             SetStatus(StatusKind.Checking, CheckingText);
             CanAct = false;
@@ -182,6 +239,8 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
             {
                 if (generation == _generation)
                 {
+                    // The previous list stays, but its marks and the new-version line follow this folder's build.
+                    ApplyReleases(installed);
                     _checking = false;
                     SetStatus(StatusKind.Error, e.Message);
                     RaiseDerived();
@@ -197,13 +256,7 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
             }
 
             _allReleases = fetched;
-            var forGame = UpdateRules.ForGame(fetched, _game.Kind);
-            var freshness = UpdateRules.Compare(installed, forGame.FirstOrDefault());
-            bool newer = freshness == Freshness.NewerAvailable;
-
-            InstalledLabel = UpdateRules.InstalledLabel(installed, fetched);
-            RebuildReleases(forGame, installed, newer);
-            IsNewVersionAvailable = newer;
+            var freshness = ApplyReleases(installed);
             _checking = false;
             (var kind, string text) = StatusFor(installed, freshness);
             SetStatus(kind, text);
@@ -214,8 +267,13 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
         {
             if (generation == _generation)
             {
+                _checking = false;
                 ShowError(e.Message);
             }
+        }
+        finally
+        {
+            _activeChecks--;
         }
     }
 
@@ -226,6 +284,22 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
         Freshness.NewerAvailable => (StatusKind.NewerAvailable, UpdateRules.StatusText(installed, freshness)),
         _ => (StatusKind.Error, "No releases found."),
     };
+
+    /// <summary>
+    /// Shows <paramref name="installed"/> against the releases already fetched: the detected label, the release
+    /// box marks and the new-version line. Returns how the build compares with the newest release.
+    /// </summary>
+    private Freshness ApplyReleases(InstalledBuild installed)
+    {
+        var forGame = UpdateRules.ForGame(_allReleases, _game.Kind);
+        var freshness = UpdateRules.Compare(installed, forGame.FirstOrDefault());
+        bool newer = freshness == Freshness.NewerAvailable;
+
+        InstalledLabel = UpdateRules.InstalledLabel(installed, _allReleases);
+        RebuildReleases(forGame, installed, newer);
+        IsNewVersionAvailable = newer;
+        return freshness;
+    }
 
     /// <summary>
     /// Fills the release box. The newest release is selected on first load and whenever the newest tag changed;
@@ -272,14 +346,241 @@ public sealed class GameRowViewModel : INotifyPropertyChanged
                 return;
             }
 
-            var action = UpdateRules.ActionFor(installed, selected, zipOnDisk);
-            ActionText = UpdateRules.ButtonText(action);
-            CanAct = action != ActionKind.None && !IsBusy && !_checking;
+            _action = UpdateRules.ActionFor(installed, selected, zipOnDisk);
+            ActionText = UpdateRules.ButtonText(_action);
+            CanAct = _action != ActionKind.None && !IsBusy && !_checking;
         }
         catch (Exception e)
         {
             ShowError(e.Message);
         }
+    }
+
+    /// <summary>Runs what the action button offers for the selected release.</summary>
+    private async Task ActionAsync()
+    {
+        var release = SelectedRelease?.Release;
+        string? folder = _folder;
+        var action = _action;
+        if (release is null || folder is null || action == ActionKind.None || IsBusy)
+        {
+            return;
+        }
+
+        var firstPhase = action == ActionKind.Install ? OperationPhase.Installing : OperationPhase.Downloading;
+        var token = BeginOperation(firstPhase, PhaseText(firstPhase, 0), out int id, out var finished);
+        var progress = new Progress<OperationProgress>(p => OnProgress(id, p));
+        try
+        {
+            switch (action)
+            {
+                case ActionKind.Download:
+                    await Task.Run(() => _updates.DownloadAsync(release, _game, progress, token));
+                    SetStatus(StatusKind.Ready, "Ready to install");
+                    break;
+                case ActionKind.Install:
+                    await ShowInstallOutcomeAsync(await Task.Run(() => _updates.InstallAsync(release, _game, folder, progress)), folder);
+                    break;
+                default:
+                    await ShowInstallOutcomeAsync(await Task.Run(() => _updates.ReinstallAsync(release, _game, folder, progress, token)), folder);
+                    break;
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            ShowIdleStatus();
+        }
+        catch (Exception e)
+        {
+            SetStatus(StatusKind.Error, e.Message);
+        }
+        finally
+        {
+            await EndOperationAsync(finished);
+        }
+    }
+
+    private async Task ShowInstallOutcomeAsync(InstallOutcome outcome, string folder)
+    {
+        var freshness = await ShowDetectedAsync(outcome.Detected, folder);
+        if (outcome.Verified)
+        {
+            (var kind, string text) = StatusFor(outcome.Detected, freshness);
+            SetStatus(kind, text);
+        }
+        else
+        {
+            SetStatus(StatusKind.Error, "Install could not be verified");
+        }
+    }
+
+    /// <summary>Refreshes the label, release box marks, new-version line and Play target from a fresh detection.</summary>
+    private async Task<Freshness> ShowDetectedAsync(InstalledBuild detected, string folder)
+    {
+        var target = await Task.Run(() => GameLauncher.TargetFor(detected, folder, _game));
+        _installed = detected;
+        _playTarget = target;
+        IsDetected = detected.Kind != InstallKind.NotDetected;
+        return ApplyReleases(detected);
+    }
+
+    /// <summary>Shows the status the row has when nothing is running, as after a check.</summary>
+    private void ShowIdleStatus()
+    {
+        var newest = UpdateRules.ForGame(_allReleases, _game.Kind).FirstOrDefault();
+        (var kind, string text) = StatusFor(_installed, UpdateRules.Compare(_installed, newest));
+        SetStatus(kind, text);
+    }
+
+    /// <summary>Locks the row and returns the token that cancels its download. <paramref name="finished"/> completes in <see cref="EndOperationAsync"/>.</summary>
+    private CancellationToken BeginOperation(OperationPhase phase, string statusText, out int id, out TaskCompletionSource finished)
+    {
+        EndCountdown();
+        _operationCancel = new CancellationTokenSource();
+        id = ++_operationId;
+        _phase = phase;
+        _lastPercent = 0;
+        finished = new TaskCompletionSource();
+        _operation = finished.Task;
+
+        CanAct = false;
+        Progress = 0;
+        IsBusy = true;
+        SetStatus(StatusKind.Working, statusText);
+        return _operationCancel.Token;
+    }
+
+    private async Task EndOperationAsync(TaskCompletionSource finished)
+    {
+        _operationId++;
+        _operationCancel?.Dispose();
+        _operationCancel = null;
+        Progress = 0;
+        IsBusy = false;
+        await UpdateActionAsync();
+        _operation = null;
+        finished.SetResult();
+    }
+
+    /// <summary>Shows a progress report. Reports from an operation that has ended, or repeating the same percent, are ignored.</summary>
+    private void OnProgress(int id, OperationProgress report)
+    {
+        if (id != _operationId || !IsBusy)
+        {
+            return;
+        }
+
+        int percent = Math.Clamp((int)(report.Fraction * 100), 0, 100);
+        if (report.Phase != _phase)
+        {
+            _phase = report.Phase;
+            _lastPercent = -1;
+        }
+
+        if (percent == _lastPercent)
+        {
+            return;
+        }
+
+        _lastPercent = percent;
+        Progress = percent / 100.0;
+        SetStatus(StatusKind.Working, PhaseText(report.Phase, percent));
+    }
+
+    private static string PhaseText(OperationPhase phase, int percent) =>
+        (phase == OperationPhase.Downloading ? "Downloading " : "Installing ") + percent + "%";
+
+    /// <summary>The first click starts the countdown; a click while it runs confirms.</summary>
+    private async Task UninstallClickedAsync()
+    {
+        if (_countdown is null)
+        {
+            _ = CountDownAsync();
+            return;
+        }
+
+        EndCountdown();
+        await UninstallAsync();
+    }
+
+    private async Task CountDownAsync()
+    {
+        var countdown = new CancellationTokenSource();
+        _countdown = countdown;
+        try
+        {
+            for (int seconds = 3; seconds >= 1; seconds--)
+            {
+                UninstallText = UpdateRules.UninstallButtonText(seconds);
+                await Task.Delay(TimeSpan.FromSeconds(1), countdown.Token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Ended by a confirm, a check, a folder change or a running operation, which reset the button.
+        }
+        finally
+        {
+            if (ReferenceEquals(_countdown, countdown))
+            {
+                _countdown = null;
+                UninstallText = UpdateRules.UninstallButtonText(null);
+            }
+
+            countdown.Dispose();
+        }
+    }
+
+    /// <summary>Stops the countdown, if any, and puts the button text back.</summary>
+    private void EndCountdown()
+    {
+        if (_countdown is { } countdown)
+        {
+            _countdown = null;
+            countdown.Cancel();
+            UninstallText = UpdateRules.UninstallButtonText(null);
+        }
+    }
+
+    private async Task UninstallAsync()
+    {
+        string? folder = _folder;
+        if (folder is null || IsBusy)
+        {
+            return;
+        }
+
+        BeginOperation(OperationPhase.Installing, "Uninstalling…", out _, out var finished);
+        try
+        {
+            var outcome = await Task.Run(() => _updates.UninstallAsync(_game, folder));
+            await ShowDetectedAsync(outcome.Detected, folder);
+            (var kind, string text) = UninstallStatus(outcome);
+            SetStatus(kind, text);
+        }
+        catch (Exception e)
+        {
+            SetStatus(StatusKind.Error, e.Message);
+        }
+        finally
+        {
+            await EndOperationAsync(finished);
+        }
+    }
+
+    private static (StatusKind Kind, string Text) UninstallStatus(UninstallOutcome outcome)
+    {
+        if (!outcome.Verified)
+        {
+            return (StatusKind.Error, "Uninstall could not be verified");
+        }
+
+        return outcome.Steam switch
+        {
+            SteamCheck.Started => (StatusKind.Ready, "Please wait for Steam to finish verifying files"),
+            SteamCheck.Failed => (StatusKind.Error, "Removed, but Steam could not be started. Verify the game files in Steam yourself."),
+            _ => (StatusKind.Ready, "The mod has been removed, you will need to reinstall Vanilla files manually."),
+        };
     }
 
     private async Task BrowseAsync()

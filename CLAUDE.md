@@ -2,12 +2,6 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Status
-
-Being built task by task on branch `build-updater`, following the plan in
-[docs/superpowers/plans/2026-12-20-generals-auto-updater.md](docs/superpowers/plans/2026-12-20-generals-auto-updater.md).
-Core is built and tested first; `AutoUpdateGenerals.App` is still the WPF template until the plan's window tasks.
-
 The design in
 [docs/superpowers/specs/2026-12-20-generals-auto-updater-design.md](docs/superpowers/specs/2026-12-20-generals-auto-updater-design.md)
 is the source of truth for behaviour, window layout and exact UI text. Read it before changing anything, and
@@ -25,7 +19,7 @@ An Uninstall button removes the community files and starts Steam's integrity che
 | Project | Kind | Holds |
 |---|---|---|
 | `AutoUpdateGenerals.Core` | class library | detection, GitHub client, download, install, settings. No UI references |
-| `AutoUpdateGenerals.App` | WPF app | the window and one view model per game row |
+| `AutoUpdateGenerals.App` | WPF app | the window, one view model per game row, and the release-box template |
 | `AutoUpdateGenerals.Tests` | xUnit | tests for Core, with no network and no real game folder |
 
 All three target `net10.0-windows`. The solution file is `AutoUpdateGenerals.slnx`.
@@ -38,6 +32,13 @@ How Core fits together: `InstallDetector` reads a game folder (`CommitScanner` f
 status and button text, as pure functions. `Downloader` and `DownloadStore` fetch and verify a zip. `Installer`
 and `Uninstaller` change the game folder. `UpdateService` chains them and detects again afterwards.
 
+How App fits together: `MainViewModel` owns two `GameRowViewModel`s (Generals, Zero Hour) and the startup that fills
+them in. A row view model owns everything its row does: check, download, install, re-install, uninstall (with its
+three-second confirm countdown) and Play. It calls `UpdateService` on a background thread and changes its own
+properties only on the UI thread. `GameRowView` is the one row layout, used twice. The release box is a restyled
+`ComboBox` (`ReleaseBox` in `App.xaml`) with a progress bar behind its text; `Progress` sets the fill. Closing the
+window cancels downloads and waits for a running install or uninstall to finish.
+
 ## Commands
 
 ```powershell
@@ -45,10 +46,32 @@ dotnet build      # must show 0 warnings: TreatWarningsAsErrors is on
 dotnet test
 dotnet test --filter "FullyQualifiedName~<TestClassOrMethodName>"   # one test
 dotnet run --project AutoUpdateGenerals.App
+dotnet run --project AutoUpdateGenerals.App -- --settings <file>    # use this settings file, not the real one
 
 # Opt-in live test: downloads a real release (about 31 MB) and installs it into a temp folder.
 $env:AUG_LIVE = '1'; dotnet test --filter "FullyQualifiedName~LiveSmokeTests"; Remove-Item Env:AUG_LIVE
+
+# Start the built app, wait for both rows to finish checking, print what the window shows, close it.
+tools\ui-check.ps1 -Exe <built exe>
+tools\ui-check.ps1 -Exe <built exe> -Settings <file> -Click Generals.Action -WaitFor "Generals.Status=Up to date"
 ```
+
+`ui-check.ps1` reads the window through UI Automation by automation id (`Generals.Status`, `ZeroHour.Action`, ...)
+and closes only the process it started. Its switches:
+
+| Switch | Meaning |
+|---|---|
+| `-Exe <path>` | the built `AutoUpdateGenerals.App.exe` (required) |
+| `-Settings <file>` | passed to the app as `--settings`; without it the app uses the real settings file |
+| `-TimeoutSeconds <n>` | how long to wait for the window and the first check (default 60) |
+| `-Select "<id>=<text>"` | before clicking, choose the release-box item whose text starts with `<text>` |
+| `-Click <id>` | invoke that button once, after the first check |
+| `-Confirm` | with `-Click`: after 0.5 s check the button reads `Confirm? ...` and invoke it again |
+| `-WaitFor "<id>=<text>"` | after the click, wait until that element reads exactly `<text>`, then print |
+| `-WaitTimeoutSeconds <n>` | how long `-WaitFor` may take (default 180) |
+
+Without `-Select` and `-Click` it touches nothing. Run it with `-Exe` alone against the real folders; anything that clicks
+needs `-Settings` pointing at a sandbox folder.
 
 The machine has .NET SDKs 7.0, 8.0 and 11.0 and the .NET 10 desktop runtime, but no .NET 10 SDK. The 11.0 SDK
 builds and tests `net10.0-windows` projects (checked), but its templates emit `net11.0`: edit the `.csproj`
@@ -107,8 +130,8 @@ Checked against the live GitHub API and real installs on 2026-12-20. These are n
   `ListProgress`.
 - A test that holds a file open cannot mimic a running game, which locks its exe through a mapped image. Such
   tests prove the refusal path, not that a running game is noticed.
-- Run the live test after changing detection or install. The unit tests once passed while the scanner could
-  not read a real exe.
+- Run the live test after changing detection or install. The unit tests use synthetic exes; only the live
+  test reads a real one.
 - One public type per file, named after the type.
 - **No meta notes in the repository.** Code, comments, docs and commit messages say what the program does and
   why. They never say how the work was done: no task or step numbers, no plans or progress, no review rounds,
