@@ -26,16 +26,62 @@ public class ReleaseFeedTests
         Assert.Equal(2, stub.Requests.Count);
     }
 
+    // Holds every response until released, so a fetch stays genuinely in flight.
+    private sealed class GatedHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _count;
+
+        public int RequestCount => Volatile.Read(ref _count);
+
+        public void Release() => _gate.TrySetResult();
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _count);
+            await _gate.Task;
+            return respond(request);
+        }
+    }
+
     [Fact]
     public async Task Concurrent_unforced_gets_share_one_fetch()
     {
-        var stub = new StubHandler(FixtureFor);
-        var feed = FeedFor(stub);
+        var handler = new GatedHandler(FixtureFor);
+        var feed = new ReleaseFeed(new GitHubClient(new HttpClient(handler)));
+
         var first = feed.GetAsync(false);
         var second = feed.GetAsync(false);
-        await Task.WhenAll(first, second);
-        Assert.Equal(2, stub.Requests.Count);
-        Assert.Same(await first, await second);
+
+        Assert.False(first.IsCompleted);
+        Assert.Equal(1, handler.RequestCount); // one fetch, blocked on its first request
+        handler.Release();
+        var results = await Task.WhenAll(first, second);
+
+        Assert.Equal(2, handler.RequestCount); // releases + tags, once
+        Assert.Same(results[0], results[1]);
+    }
+
+    [Fact]
+    public async Task A_failed_in_flight_fetch_fails_both_callers_and_a_later_get_retries()
+    {
+        var fail = true;
+        var handler = new GatedHandler(q => fail ? new HttpResponseMessage(HttpStatusCode.InternalServerError) : FixtureFor(q));
+        var feed = new ReleaseFeed(new GitHubClient(new HttpClient(handler)));
+
+        var first = feed.GetAsync(false);
+        var second = feed.GetAsync(false);
+        handler.Release();
+
+        await Assert.ThrowsAsync<GitHubException>(() => first);
+        await Assert.ThrowsAsync<GitHubException>(() => second);
+        Assert.Equal(1, handler.RequestCount);
+
+        fail = false;
+        var releases = await feed.GetAsync(false);
+
+        Assert.Equal(3, releases.Count);
+        Assert.Equal(3, handler.RequestCount); // the retry made its own two requests
     }
 
     [Fact]
