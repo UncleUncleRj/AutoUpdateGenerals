@@ -304,7 +304,8 @@ The status indicator is a small coloured dot with a short text, beside the Re-ch
 
 ### Window
 
-Fixed height, wide (1440 px by default, never narrower than 1320 px), resizable in width only. One row per game, left to right: game name, folder location,
+Fixed height, wide (1440 px by default, never narrower than 1320 px), resizable in width only. It always opens in
+the centre of the monitor the mouse pointer is on. One row per game, left to right: game name, folder location,
 Browse, release box, Re-check, status, detected version, action button, Uninstall. Under the rows, at the right:
 Play Generals, Play Zero Hour.
 
@@ -321,6 +322,8 @@ Play Generals, Play Zero Hour.
   reads as a gauge. Play buttons are brass, the action button is green, and Uninstall turns
   red while it asks for confirmation. The font is Bahnschrift, falling back to Segoe UI, and the title bar and the window
   border are coloured to match where Windows 11 allows it.
+- Icon: a brass star over a green progress bar on a gunmetal plate, on the exe and the window. `tools\make-icon.ps1`
+  draws it and writes `AutoUpdateGenerals.App\app.ico`.
 - The folder location cannot be typed in. Only Browse changes it. A long path that does not fit starts with an
   ellipsis and keeps its end, and is shown in full in a tooltip. With no folder it reads "No folder selected".
 - Choosing a folder with Browse saves the path and re-checks that row.
