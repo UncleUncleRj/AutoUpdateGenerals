@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="AutoUpdateGenerals.App/AutoUpdateGenerals.App.csproj" />
+  <Project Path="AutoUpdateGenerals.Core/AutoUpdateGenerals.Core.csproj" />
+  <Project Path="AutoUpdateGenerals.Tests/AutoUpdateGenerals.Tests.csproj" />
+</Solution>
