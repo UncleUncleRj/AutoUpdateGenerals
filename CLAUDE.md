@@ -110,3 +110,6 @@ Checked against the live GitHub API and real installs on 2026-12-20. These are n
 - Run the live test after changing detection or install. The unit tests once passed while the scanner could
   not read a real exe.
 - One public type per file, named after the type.
+- **No meta notes in the repository.** Code, comments, docs and commit messages say what the program does and
+  why. They never say how the work was done: no task or step numbers, no plans or progress, no review rounds,
+  no "fixed after…" history, nothing about who or what wrote it.
