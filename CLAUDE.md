@@ -2,9 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-The design in
-[docs/superpowers/specs/2026-12-20-generals-auto-updater-design.md](docs/superpowers/specs/2026-12-20-generals-auto-updater-design.md)
-is the source of truth for behaviour, window layout and exact UI text. Read it before changing anything, and
+The design in [docs/design.md](docs/design.md) is the source of truth for behaviour, window layout and exact UI text. Read it before changing anything, and
 change it when a decision changes.
 
 ## What this is
@@ -66,7 +64,7 @@ and closes only the process it started. Its switches:
 | `-TimeoutSeconds <n>` | how long to wait for the window and the first check (default 60) |
 | `-Select "<id>=<text>"` | before clicking, choose the release-box item whose text starts with `<text>` |
 | `-Click <id>` | invoke that button once, after the first check |
-| `-Confirm` | with `-Click`: after 0.5 s check the button reads `Confirm? ...` and invoke it again |
+| `-Confirm` | with `-Click`: after 1 s check the button reads `Confirm? ...` and invoke it again |
 | `-WaitFor "<id>=<text>"` | after the click, wait until that element reads exactly `<text>`, then print |
 | `-WaitTimeoutSeconds <n>` | how long `-WaitFor` may take (default 180) |
 
@@ -86,6 +84,9 @@ Checked against the live GitHub API and real installs on 2026-12-20. These are n
 - A zip is flat (no folders): the game exe, tool exes, two DLLs and their `.pdb` files.
 - A release is installed **beside** the retail game. The community exes are `generalsv.exe` (Generals) and
   `generalszh.exe` (Zero Hour). The retail `Generals.exe` and `Game.dat` are never part of a release.
+- Two release files, `DebugWindow.dll` and `ParticleEditor.dll`, do replace retail DLLs of the same name.
+  Uninstall deletes them with the other community files and Steam's integrity check restores the retail
+  copies (seen on both games). In a folder that is not a Steam install they stay missing.
 - **"Vanilla" means a real game folder with no community exe.** A Generals folder is recognised by `INI.big`,
   a Zero Hour folder by `INIZH.big`.
 - **The installed build is identified by the commit hash embedded in the community exe**, as consecutive
@@ -135,4 +136,4 @@ Checked against the live GitHub API and real installs on 2026-12-20. These are n
 - One public type per file, named after the type.
 - **No meta notes in the repository.** Code, comments, docs and commit messages say what the program does and
   why. They never say how the work was done: no task or step numbers, no plans or progress, no review rounds,
-  no "fixed after…" history, nothing about who or what wrote it.
+  no "fixed after…" history. The co-author trailer on a commit is the one exception.

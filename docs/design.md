@@ -26,6 +26,10 @@ All checked on 2026-12-20 against the live API and the owner's installs.
   each. About 100 MB unpacked, most of it `.pdb` files. Only the newest zip was opened.
 - **A release adds files beside the retail game; it does not replace the retail exe.** The community game exe is
   `generalsv.exe` for Generals and `generalszh.exe` for Zero Hour. Retail `Generals.exe` and `Game.dat` stay untouched.
+  Two release files, `DebugWindow.dll` and `ParticleEditor.dll`, do replace retail DLLs of the same name.
+  Uninstall deletes them with the other community files, and Steam's integrity check then restores the retail
+  copies (seen on both games). In a folder that is not a Steam install they stay missing, which is what the
+  manual-reinstall message is for.
 - **Each community exe embeds the commit it was built from,** as consecutive NUL-terminated ASCII strings: the
   40-character lowercase hex commit hash, NUL padding (4 bytes in the samples), the first 7 characters of the
   hash, one NUL, the commit time as `YYYY-MM-DD HH:MM:SS +ZZZZ`, NULs, then the commit author's name.
