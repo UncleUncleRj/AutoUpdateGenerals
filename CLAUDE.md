@@ -46,6 +46,9 @@ dotnet test --filter "FullyQualifiedName~<TestClassOrMethodName>"   # one test
 dotnet run --project AutoUpdateGenerals.App
 dotnet run --project AutoUpdateGenerals.App -- --settings <file>    # use this settings file, not the real one
 
+# One exe for a release, in publish\standalone (about 62 MB, needs no .NET install).
+dotnet publish AutoUpdateGenerals.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=embedded -o publish/standalone
+
 # Opt-in live test: downloads a real release (about 31 MB) and installs it into a temp folder.
 $env:AUG_LIVE = '1'; dotnet test --filter "FullyQualifiedName~LiveSmokeTests"; Remove-Item Env:AUG_LIVE
 
