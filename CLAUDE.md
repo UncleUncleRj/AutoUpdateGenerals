@@ -59,9 +59,10 @@ Checked against the live GitHub API and real installs on 2026-12-20. These are n
   `generalszh.exe` (Zero Hour). The retail `Generals.exe` and `Game.dat` are never part of a release.
 - **"Vanilla" means a real game folder with no community exe.** A Generals folder is recognised by `INI.big`,
   a Zero Hour folder by `INIZH.big`.
-- **The installed build is identified by the commit hash embedded in the community exe**: 40 lowercase hex
-  characters as ASCII, NUL padding, then the commit time as `YYYY-MM-DD HH:MM:SS +ZZZZ`. That hash is the commit
-  its release tag points to. Seen in the 2026-11-20 and 2026-12-18 builds; older builds were not checked.
+- **The installed build is identified by the commit hash embedded in the community exe**, as consecutive
+  NUL-terminated ASCII strings: 40 lowercase hex characters, NUL padding, the first 7 characters of the hash,
+  one NUL, then the commit time as `YYYY-MM-DD HH:MM:SS +ZZZZ`. That hash is the commit its release tag points
+  to. Read byte by byte in the 2026-11-20 and 2026-12-18 builds; older builds were not checked.
 - Windows file version info cannot be used: builds before December 2026 have none.
 - A release's `created_at` is its tag's commit time; `published_at` is the upload time.
 - `releases?per_page=100` and `tags?per_page=100` together give every release's tag, hash and assets in two calls.
@@ -76,9 +77,10 @@ Checked against the live GitHub API and real installs on 2026-12-20. These are n
 
 ## Rules that must hold
 
-- Never write, move or delete a retail game file. Only files named in the release zip are written, and an
-  install stops before writing anything if a zip entry has a retail file's name (list in the design).
-  Uninstall deletes only community file names, never a retail name or a name containing a path.
+- Avoid touching retail game files. Only files named in the release zip are written, an install stops before
+  writing anything if a zip entry has a retail file's name or an unsafe name, and uninstall deletes only
+  community file names. The owner treats this as best effort, not a hard rule (Steam's integrity check restores
+  retail files), so keep the guards but do not add work for retail protection alone.
 - Never open a `steam://` address from a test or while checking a change. Tests use a fake launcher.
 - Never report what is installed from memory. Read the exe on disk every time, including after an install.
 - Never install a download whose size or SHA-256 differs from what GitHub reported.

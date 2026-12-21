@@ -27,10 +27,12 @@ All checked on 2026-12-20 against the live API and the owner's installs.
   each. About 100 MB unpacked, most of it `.pdb` files. Only the newest zip was opened.
 - **A release adds files beside the retail game; it does not replace the retail exe.** The community game exe is
   `generalsv.exe` for Generals and `generalszh.exe` for Zero Hour. Retail `Generals.exe` and `Game.dat` stay untouched.
-- **Each community exe embeds the commit it was built from:** the 40-character lowercase hex commit hash as ASCII,
-  then NUL padding (12 bytes in the samples), then the commit time as `YYYY-MM-DD HH:MM:SS +ZZZZ`.
-  Seen in the builds of weekly-2026-12-18 and weekly-2026-11-20 (offset 0x508790 in the newer `generalsv.exe`).
-  Not checked in older builds.
+- **Each community exe embeds the commit it was built from,** as consecutive NUL-terminated ASCII strings: the
+  40-character lowercase hex commit hash, NUL padding (4 bytes in the samples), the first 7 characters of the
+  hash, one NUL, the commit time as `YYYY-MM-DD HH:MM:SS +ZZZZ`, NULs, then the commit author's name.
+  Read byte by byte in the builds of weekly-2026-12-18 and weekly-2026-11-20 (offset 0x508790 in the newer
+  `generalsv.exe`). Not checked in older builds. (An earlier version of this document said the gap was all
+  NULs; the first live install test showed it is not.)
 - **That hash equals the commit the release tag points to.** `GET /repos/.../tags?per_page=100` returns tags with
   their commit hashes (67 today, every release among them). `GET /repos/.../commits/<tag>` returns one tag's hash.
 - **Windows version info is not usable.** The 2026-12-18 exe has it (`1.7.601.1 4873570`); the 2026-11-20 exe has none.
@@ -74,8 +76,10 @@ All checked on 2026-12-20 against the live API and the owner's installs.
 
 ## Anti-goals
 
-- Never write, move or delete a retail game file. Only files named in the release zip are written, and only
-  community files are deleted.
+- Avoid writing, moving or deleting a retail game file: only files named in the release zip are written, and
+  only community files are deleted. The owner ruled on 2026-12-20 that this is best effort, not a hard rule:
+  Steam's integrity check restores retail files, and a non-Steam user is told to reinstall them. The guards
+  that exist stay; no extra work is owed for retail protection alone.
 - Never report what is installed from memory. The installed build is always read from the exe on disk.
 - Never install a download whose size or SHA-256 does not match what GitHub reported.
 
@@ -133,8 +137,10 @@ Given a folder and a game:
 | community exe with an embedded commit hash | Community build | release name in green |
 | community exe with no readable hash | Unknown build | "Unknown build" in green |
 
-The hash is found by scanning the exe bytes for 40 lowercase hex characters followed by 1 to 64 NUL bytes and
-then a timestamp in the form above. The timestamp requirement keeps a stray 40-character hex string from matching.
+The hash is found by scanning the exe bytes for 40 lowercase hex characters, then a gap of 1 to 64 bytes, then
+a timestamp in the form above. The gap must start and end with a NUL, and may hold only NULs and lowercase hex
+characters; every run of hex characters in it must be a prefix of the hash (the short hash). The timestamp and
+gap rules keep a stray 40-character hex string from matching.
 The exe is read whole into memory for the scan. The registry is read through the 32-bit view explicitly, so the
 app can be built as a 64-bit program.
 
