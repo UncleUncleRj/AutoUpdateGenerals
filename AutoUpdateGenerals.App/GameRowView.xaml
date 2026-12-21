@@ -6,7 +6,7 @@
             BorderBrush="{StaticResource LineBrush}"
             BorderThickness="1"
             CornerRadius="2"
-            Padding="14">
+            Padding="14,16,14,6">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="100" />
@@ -31,12 +31,13 @@
                    FontStretch="SemiCondensed"
                    Text="{Binding GameName}" />
 
-        <TextBlock Grid.Column="1"
-                   Style="{StaticResource RowText}"
+        <local:TailText Grid.Column="1"
+                   VerticalAlignment="Center"
                    Margin="0,0,12,0"
-                   FontSize="12"
-                   Foreground="{StaticResource DustBrush}"
-                   Text="{Binding FolderText}"
+                   TextElement.FontSize="12"
+                   TextElement.Foreground="{StaticResource DustBrush}"
+                   FullText="{Binding FolderText}"
+                   AutomationProperties.Name="{Binding FolderText}"
                    ToolTip="{Binding FolderTooltip}"
                    AutomationProperties.AutomationId="{Binding AutomationPrefix, StringFormat={}{0}.Folder, Mode=OneTime}" />
 
