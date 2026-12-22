@@ -1,68 +1,54 @@
 # Generals Auto-Updater
 
-Fans of Command & Conquer: Generals and Zero Hour, a group called
-[TheSuperHackers](https://github.com/TheSuperHackers/GeneralsGameCode/releases), put out an improved version
-of both games every week. This app keeps your games on the newest one with a click.
+This Auto-Updater installs the latest releases of the C&C: Generals / Zero Hour mod made by
+[TheSuperHackers](https://github.com/TheSuperHackers/GeneralsGameCode/releases).
 
-It adds the new files next to the original game, so the original still works.
+## Install
 
-## Get it
+Download the .exe from [Releases](../../releases) and run it (see below to make it your Steam launcher).
 
-Download `AutoUpdateGenerals.App.exe` from the [Releases page](../../releases) and run it. Nothing to install.
-Works on 64-bit Windows 10 and 11.
+If Windows warns you, click **More info**, then **Run anyway**.
 
-Windows may warn you the first time because the app isn't signed. Click **More info**, then **Run anyway**.
+## Use
 
-## Use it
-
-There's one row for each game.
-
-- **Download**, then **Install**: gets the version picked in the list. "New Version Available!" means you're behind.
-- **Re-install**: puts the same version on again.
-- **Uninstall**: removes the fan version, and Steam puts the original files back. Click twice to confirm.
+- **Download**, then **Install**: installs the version picked in the list.
+- **Re-install**: installs the same version again.
+- **Uninstall**: removes the mod; Steam restores the original files. Click twice to confirm.
 - **Play Generals** / **Play Zero Hour**: starts the game.
-- **Browse…**: only needed if the app didn't find your game folder.
+- **Browse…**: only if your game folder wasn't found.
 
 Close the game before installing or uninstalling.
 
-The app updates itself too. When a new version is out, a bar shows up at the top right. When it's done
-downloading, click **Apply & Restart**.
+The app updates itself: when a new version is out, click **Apply & Restart** at the top right.
 
-Not using Steam? Everything works, except that after uninstalling you'll need to copy back `DebugWindow.dll`
-and `ParticleEditor.dll` from your own copy of the game.
+Not on Steam? After uninstalling, copy `DebugWindow.dll` and `ParticleEditor.dll` back from your own copy of the
+game.
 
-## Start it from Steam
+## Make it your Steam launcher
 
-You can add the app to Steam and use it as your launcher:
-
-1. Put `AutoUpdateGenerals.App.exe` in a folder you can write to, for example your Generals game folder.
-2. In Steam: **Games** > **Add a Non-Steam Game to My Library…** > **Browse…**, pick the exe, then
+1. Put the .exe in a folder you can write to, like your Generals game folder.
+2. In Steam: **Games** > **Add a Non-Steam Game to My Library…** > **Browse…** > pick the .exe >
    **Add Selected Programs**.
-3. Optional: right-click it in your library, choose **Properties…** and give it a name, like
-   `C&C Generals: Super Hackers Edition`.
+3. Optional: right-click it > **Properties…** > rename it, e.g. `C&C Generals: Super Hackers Edition`.
 
-If the app ever says "its folder cannot be written", move the exe somewhere in your user folder and add that
-copy to Steam instead.
+If it says "its folder cannot be written", move the .exe to your user folder and add that one instead.
 
-## Is it safe?
+## Safety
 
-- It only downloads from GitHub, and checks every download before using it.
-- It only writes the files that come in the download.
-- It doesn't send anything about you anywhere.
+Downloads only from GitHub, checks every download, writes only the mod's files, sends nothing about you.
 
-## For developers
+## Developers
 
-You need the .NET SDK 10 or newer: `dotnet build`, `dotnet test`, `dotnet run --project AutoUpdateGenerals.App`.
-To make the single exe:
+.NET SDK 10+: `dotnet build`, `dotnet test`, `dotnet run --project AutoUpdateGenerals.App`. Single exe:
 
 ```powershell
 dotnet publish AutoUpdateGenerals.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=embedded -o publish/standalone
 ```
 
-To release: raise `<Version>` in `AutoUpdateGenerals.App.csproj`, publish, tag the release `v<Version>` and attach
-the exe as `AutoUpdateGenerals.App.exe`. The design is in [docs/design.md](docs/design.md).
+Release: raise `<Version>` in `AutoUpdateGenerals.App.csproj`, publish, tag `v<Version>`, attach the exe as
+`AutoUpdateGenerals.App.exe`. Design: [docs/design.md](docs/design.md).
 
 ## License
 
-[MIT](LICENSE). The game builds it downloads are TheSuperHackers' own project with their own license. This app
-isn't made by Electronic Arts or TheSuperHackers. Command & Conquer is a trademark of Electronic Arts Inc.
+[MIT](LICENSE). The mod is TheSuperHackers' project, with its own license. Not affiliated with Electronic Arts or
+TheSuperHackers. Command & Conquer is a trademark of Electronic Arts Inc.
