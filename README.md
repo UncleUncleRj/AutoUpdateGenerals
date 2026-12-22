@@ -29,6 +29,7 @@ Each game has one row.
   put back. Click it, then click again while it reads "Confirm?" to go ahead.
 - **Auto Updater update:** when a new version of this app is out, a strip appears at the top right. It
   downloads the new version by itself; **Apply & Restart** switches to it.
+- **The Super Hackers on Github:** opens the community builders' GitHub page in your browser.
 - **Play Generals** and **Play Zero Hour:** start the community build of each game, or the original game when
   no community build is installed.
 

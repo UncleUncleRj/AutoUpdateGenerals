@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -42,6 +43,21 @@ public partial class MainWindow : Window
             // Without the call the title bar and border keep the system colours.
         }
     }
+
+    private const string SuperHackersAddress = "https://github.com/TheSuperHackers";
+
+    /// <summary>Opens the community builders' GitHub page in the default browser, off the window's thread.</summary>
+    private void OnSuperHackersClick(object sender, RoutedEventArgs e) => _ = Task.Run(() =>
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(SuperHackersAddress) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Win32Exception)
+        {
+            // No browser is registered: the link does nothing.
+        }
+    });
 
     /// <summary>The height fits the rows; once measured it is fixed, so only the width can be resized.</summary>
     private void OnLoaded(object sender, RoutedEventArgs e)

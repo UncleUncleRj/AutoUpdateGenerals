@@ -386,14 +386,15 @@ Automation ids: `AppUpdate.Status`, `AppUpdate.Progress`, `AppUpdate.Apply`.
 Fixed height, wide (1440 px by default, never narrower than 1320 px), resizable in width only. It always opens in
 the centre of the monitor the mouse pointer is on. One row per game, left to right: game name, folder location,
 Browse, release box, Re-check, status, detected version, action button, Uninstall. Under the rows, at the right:
-Play Generals, Play Zero Hour.
+Play Generals, Play Zero Hour. On the same line, at the left: the text link "The Super Hackers on Github" with a
+small open-in-browser icon after it, which opens `https://github.com/TheSuperHackers` in the default browser.
 
 ```
 ┌ Generals Auto-Updater ───────────────────────────────────────────────────────────────────────────────────────────────────┐
 │ Generals   C:\…\Command and Conquer Generals  [Browse…] [ weekly-2026-12-18 (bold)    ▾] [Re-check] ●                   weekly-2026-11-20  [Download] [Uninstall] │
 │                                                          New Version Available!                                              │
 │ Zero Hour  C:\…\Generals - Zero Hour          [Browse…] [▓▓▓▓▓▓▓▓▓ weekly-2026-12-18  ▾] [Re-check] ● Downloading 62%   Vanilla            [Download] [Uninstall] │
-│                                                                                    [Play Generals] [Play Zero Hour] │
+│ The Super Hackers on Github ↗                                                      [Play Generals] [Play Zero Hour] │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 

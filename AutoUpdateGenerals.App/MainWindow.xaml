@@ -100,16 +100,39 @@
         </Border>
         <local:GameRowView DataContext="{Binding Generals}" />
         <local:GameRowView DataContext="{Binding ZeroHour}" Margin="0,10,0,0" />
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
-            <Button Style="{StaticResource PlayButton}"
+        <DockPanel Margin="0,14,0,0" LastChildFill="False">
+            <Button DockPanel.Dock="Left"
+                    Style="{StaticResource LinkButton}"
+                    VerticalAlignment="Center"
+                    Click="OnSuperHackersClick"
+                    ToolTip="https://github.com/TheSuperHackers"
+                    AutomationProperties.AutomationId="Links.SuperHackers"
+                    AutomationProperties.Name="The Super Hackers on Github">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock VerticalAlignment="Center" Text="The Super Hackers on Github" />
+                    <Path Margin="6,0,0,1"
+                          Width="11"
+                          Height="11"
+                          VerticalAlignment="Center"
+                          Data="M 4.5,1.5 H 1.5 V 9.5 H 9.5 V 6.5 M 6.5,1.5 H 9.5 V 4.5 M 9.5,1.5 L 5,6"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.2"
+                          StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round"
+                          StrokeLineJoin="Round" />
+                </StackPanel>
+            </Button>
+            <Button DockPanel.Dock="Right"
+                    Style="{StaticResource PlayButton}"
+                    Content="{Binding ZeroHour.PlayText}"
+                    Command="{Binding ZeroHour.PlayCommand}"
+                    AutomationProperties.AutomationId="ZeroHour.Play" />
+            <Button DockPanel.Dock="Right"
+                    Style="{StaticResource PlayButton}"
                     Margin="0,0,12,0"
                     Content="{Binding Generals.PlayText}"
                     Command="{Binding Generals.PlayCommand}"
                     AutomationProperties.AutomationId="Generals.Play" />
-            <Button Style="{StaticResource PlayButton}"
-                    Content="{Binding ZeroHour.PlayText}"
-                    Command="{Binding ZeroHour.PlayCommand}"
-                    AutomationProperties.AutomationId="ZeroHour.Play" />
-        </StackPanel>
+        </DockPanel>
     </StackPanel>
 </Window>
