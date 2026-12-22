@@ -5,26 +5,32 @@ This Auto-Updater installs the latest releases of the C&C: Generals / Zero Hour 
 
 ## Install
 
-Download the .exe from [Releases](../../releases) and run it (see below to make it your Steam launcher).
+Download the .exe from [Releases](../../releases) and run it.
+- If Windows warns you, click **More info**, then **Run anyway**.
 
-If Windows warns you, click **More info**, then **Run anyway**.
+**See below how to make this your *Generals/Zero Hour launcher in Steam*!**
 
-## Use
+========================================
 
-- **Download**, then **Install**: installs the version picked in the list.
-- **Re-install**: installs the same version again.
-- **Uninstall**: removes the mod; Steam restores the original files. Click twice to confirm.
-- **Play Generals** / **Play Zero Hour**: starts the game.
-- **Browse…**: only if your game folder wasn't found.
+### How to Use
 
 Close the game before installing or uninstalling.
 
+- **Download** >> **Install**: installs the mod version selected in the dropdown.
+- **Uninstall**: removes the mod; Steam restores the original files. Click twice to confirm.
+- **Browse…**: only if your game folder wasn't found.
+
 The app updates itself: when a new version is out, click **Apply & Restart** at the top right.
 
-Not on Steam? After uninstalling, copy `DebugWindow.dll` and `ParticleEditor.dll` back from your own copy of the
+Side-Note:
+- Not on Steam? After uninstalling, copy `DebugWindow.dll` and `ParticleEditor.dll` back from your own copy of the
 game.
 
+========================================
+
 ## Make it your Steam launcher
+
+![Steam Launcher Shortcut](docs/steam_shortcut.png)
 
 1. Put the .exe in a folder you can write to, like your Generals game folder.
 2. In Steam: **Games** > **Add a Non-Steam Game to My Library…** > **Browse…** > pick the .exe >
@@ -35,7 +41,10 @@ If it says "its folder cannot be written", move the .exe to your user folder and
 
 ## Safety
 
-Downloads only from GitHub, checks every download, writes only the mod's files, sends nothing about you.
+- Downloads only from GitHub
+- Verifies every download
+- Writes only the mod's files
+- Sends nothing about you.
 
 ## Developers
 
