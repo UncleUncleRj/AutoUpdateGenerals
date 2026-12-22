@@ -1,105 +1,68 @@
 # Generals Auto-Updater
 
-A small Windows app that keeps Command & Conquer: Generals and Zero Hour up to date with the community builds
-from [TheSuperHackers/GeneralsGameCode](https://github.com/TheSuperHackers/GeneralsGameCode/releases).
+Fans of Command & Conquer: Generals and Zero Hour, a group called
+[TheSuperHackers](https://github.com/TheSuperHackers/GeneralsGameCode/releases), put out an improved version
+of both games every week. This app keeps your games on the newest one with a click.
 
-It finds your game folders, shows which build is installed in each, and downloads and installs the release you
-pick. The community build is installed beside the original game, so the original stays playable.
+It adds the new files next to the original game, so the original still works.
 
-## Download
+## Get it
 
-Get `AutoUpdateGenerals.App.exe` from the [Releases page](../../releases) and run it. There is nothing to
-install. It needs 64-bit Windows 10 or 11.
+Download `AutoUpdateGenerals.App.exe` from the [Releases page](../../releases) and run it. Nothing to install.
+Works on 64-bit Windows 10 and 11.
 
-The exe is not code-signed, so Windows SmartScreen may warn you the first time. Choose **More info**, then
-**Run anyway**.
+Windows may warn you the first time because the app isn't signed. Click **More info**, then **Run anyway**.
 
-## Using it
+## Use it
 
-Each game has one row.
+There's one row for each game.
 
-- **Folder:** found automatically at startup. Use **Browse…** if the app did not find it or picked the wrong one.
-- **Release list:** every weekly release, newest first. "New Version Available!" appears under the list when a
-  newer build than yours is out.
-- **Download, then Install:** installs the selected release. You can pick an older release the same way.
-- **Re-install:** shown when the selected release is the one already installed. It downloads and installs in
-  one click.
-- **Re-check:** looks for new releases and reads the installed build again.
-- **Uninstall:** removes the community files, then asks Steam to verify the game files so the originals are
-  put back. Click it, then click again while it reads "Confirm?" to go ahead.
-- **Auto Updater update:** when a new version of this app is out, a strip appears at the top right. It
-  downloads the new version by itself; **Apply & Restart** switches to it.
-- **The Super Hackers on Github:** opens the community builders' GitHub page in your browser.
-- **Play Generals** and **Play Zero Hour:** start the community build of each game, or the original game when
-  no community build is installed.
+- **Download**, then **Install**: gets the version picked in the list. "New Version Available!" means you're behind.
+- **Re-install**: puts the same version on again.
+- **Uninstall**: removes the fan version, and Steam puts the original files back. Click twice to confirm.
+- **Play Generals** / **Play Zero Hour**: starts the game.
+- **Browse…**: only needed if the app didn't find your game folder.
 
-Close the game before you install or uninstall.
+Close the game before installing or uninstalling.
 
-### Games not installed through Steam
+The app updates itself too. When a new version is out, a bar shows up at the top right. When it's done
+downloading, click **Apply & Restart**.
 
-Install and update work the same way. Uninstall still removes the community files, but two of them replace
-original files of the same name (`DebugWindow.dll` and `ParticleEditor.dll`), and only Steam can put those back.
-You will need to restore them from your own copy of the game.
+Not using Steam? Everything works, except that after uninstalling you'll need to copy back `DebugWindow.dll`
+and `ParticleEditor.dll` from your own copy of the game.
 
-## Starting it from Steam
+## Start it from Steam
 
-You can add the updater to your Steam library and use it as your launcher: start it from Steam, update if
-there is something new, then press **Play Generals** or **Play Zero Hour**.
+You can add the app to Steam and use it as your launcher:
 
-1. Put `AutoUpdateGenerals.App.exe` where you want to keep it, for example in the Generals game folder
-   (`C:\Program Files (x86)\Steam\steamapps\common\Command and Conquer Generals`). Steam leaves extra files in a
-   game folder alone, including when it verifies the game files.
-2. In Steam, choose **Games** > **Add a Non-Steam Game to My Library…**, then **Browse…**, pick
-   `AutoUpdateGenerals.App.exe`, and choose **Add Selected Programs**.
-3. Right-click the new entry in your library and choose **Properties…**. On the **Shortcut** page:
-   - Give it a name, for example `C&C Generals: Super Hackers Edition`.
-   - **Target** is the exe, in quotes: `"C:\Program Files (x86)\Steam\steamapps\common\Command and Conquer Generals\AutoUpdateGenerals.App.exe"`
-   - **Start in** is the folder that holds it: `C:\Program Files (x86)\Steam\steamapps\common\Command and Conquer Generals\`
-   - Leave **Launch options** empty.
-4. Optional: under **Customization**, set the artwork shown in your library.
+1. Put `AutoUpdateGenerals.App.exe` in a folder you can write to, for example your Generals game folder.
+2. In Steam: **Games** > **Add a Non-Steam Game to My Library…** > **Browse…**, pick the exe, then
+   **Add Selected Programs**.
+3. Optional: right-click it in your library, choose **Properties…** and give it a name, like
+   `C&C Generals: Super Hackers Edition`.
 
-The updater updates itself in the folder it is in, so that folder must be one you can write to. If it says
-"its folder cannot be written", move the exe to a folder you own, such as one in your user folder, and point
-**Target** and **Start in** at the new place.
+If the app ever says "its folder cannot be written", move the exe somewhere in your user folder and add that
+copy to Steam instead.
 
-## What it does on your computer
+## Is it safe?
 
-- Reads the release list from GitHub, and downloads the release you choose. Every download is checked against
-  the size and SHA-256 hash GitHub reports before it is installed.
-- Writes only the files that are in the release zip into the game folder.
-- Keeps its settings in `%AppData%\AutoUpdateGenerals` and its downloads and a list of installed files in
-  `%LocalAppData%\AutoUpdateGenerals`.
-- Checks this app's own GitHub releases once at startup, and keeps a downloaded update of itself in
-  `%LocalAppData%\AutoUpdateGenerals\app-update`.
-- Sends nothing about you anywhere.
+- It only downloads from GitHub, and checks every download before using it.
+- It only writes the files that come in the download.
+- It doesn't send anything about you anywhere.
 
-## Building from source
+## For developers
 
-You need the .NET SDK, version 10 or newer.
-
-```powershell
-dotnet build
-dotnet test
-dotnet run --project AutoUpdateGenerals.App
-```
-
+You need the .NET SDK 10 or newer: `dotnet build`, `dotnet test`, `dotnet run --project AutoUpdateGenerals.App`.
 To make the single exe:
 
 ```powershell
 dotnet publish AutoUpdateGenerals.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=embedded -o publish/standalone
 ```
 
-### Making a release
-
-Raise `<Version>` in `AutoUpdateGenerals.App.csproj`, publish the single exe with the command above, tag the
-release `v<Version>` (for example `v1.2.0`) and attach the exe as `AutoUpdateGenerals.App.exe`. Running copies
-offer that release as an update.
-
-How the app behaves is described in [docs/design.md](docs/design.md).
+To release: raise `<Version>` in `AutoUpdateGenerals.App.csproj`, publish, tag the release `v<Version>` and attach
+the exe as `AutoUpdateGenerals.App.exe`. The design is in [docs/design.md](docs/design.md).
 
 ## License
 
-[MIT](LICENSE). The community builds this app downloads are a separate project with their own license.
-
-This project is not affiliated with Electronic Arts or with TheSuperHackers. Command & Conquer is a trademark of
-Electronic Arts Inc.
+[MIT](LICENSE). The game builds it downloads are TheSuperHackers' own project with their own license. This app
+isn't made by Electronic Arts or TheSuperHackers. Command & Conquer is a trademark of Electronic Arts Inc.
