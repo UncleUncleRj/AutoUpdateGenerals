@@ -41,6 +41,27 @@ Install and update work the same way. Uninstall still removes the community file
 original files of the same name (`DebugWindow.dll` and `ParticleEditor.dll`), and only Steam can put those back.
 You will need to restore them from your own copy of the game.
 
+## Starting it from Steam
+
+You can add the updater to your Steam library and use it as your launcher: start it from Steam, update if
+there is something new, then press **Play Generals** or **Play Zero Hour**.
+
+1. Put `AutoUpdateGenerals.App.exe` where you want to keep it, for example in the Generals game folder
+   (`C:\Program Files (x86)\Steam\steamapps\common\Command and Conquer Generals`). Steam leaves extra files in a
+   game folder alone, including when it verifies the game files.
+2. In Steam, choose **Games** > **Add a Non-Steam Game to My Library…**, then **Browse…**, pick
+   `AutoUpdateGenerals.App.exe`, and choose **Add Selected Programs**.
+3. Right-click the new entry in your library and choose **Properties…**. On the **Shortcut** page:
+   - Give it a name, for example `C&C Generals: Super Hackers Edition`.
+   - **Target** is the exe, in quotes: `"C:\Program Files (x86)\Steam\steamapps\common\Command and Conquer Generals\AutoUpdateGenerals.App.exe"`
+   - **Start in** is the folder that holds it: `C:\Program Files (x86)\Steam\steamapps\common\Command and Conquer Generals\`
+   - Leave **Launch options** empty.
+4. Optional: under **Customization**, set the artwork shown in your library.
+
+The updater updates itself in the folder it is in, so that folder must be one you can write to. If it says
+"its folder cannot be written", move the exe to a folder you own, such as one in your user folder, and point
+**Target** and **Start in** at the new place.
+
 ## What it does on your computer
 
 - Reads the release list from GitHub, and downloads the release you choose. Every download is checked against
