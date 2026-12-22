@@ -3,6 +3,8 @@
 This Auto-Updater installs the latest releases of the C&C: Generals / Zero Hour mod made by
 [TheSuperHackers](https://github.com/TheSuperHackers/GeneralsGameCode/releases).
 
+<img src="docs/AutoUpdater_screenshot.png" alt="[Generals Super-Hackers Auto Updater" width="800">
+
 ## Install
 
 Download the .exe from [Releases](../../releases) and run it.
