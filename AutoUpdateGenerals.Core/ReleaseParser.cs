@@ -52,35 +52,44 @@ public static class ReleaseParser
         }
     }
 
-    private static JsonElement.ArrayEnumerator ArrayItems(JsonElement root) =>
+    internal static JsonElement.ArrayEnumerator ArrayItems(JsonElement root) =>
         root.ValueKind == JsonValueKind.Array
             ? root.EnumerateArray()
             : throw new InvalidOperationException("Expected a JSON array.");
 
-    private static List<ReleaseAsset> ParseAssets(JsonElement assets)
+    internal static List<ReleaseAsset> ParseAssets(JsonElement assets)
     {
         var list = new List<ReleaseAsset>();
         foreach (var a in ArrayItems(assets))
         {
-            if (a.GetProperty("digest").ValueKind != JsonValueKind.String)
+            var asset = ParseAsset(a);
+            if (asset is not null)
             {
-                continue;
+                list.Add(asset);
             }
-
-            var digest = a.GetProperty("digest").GetString()!;
-            if (!digest.StartsWith(DigestPrefix, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            list.Add(new ReleaseAsset(
-                a.GetProperty("name").GetString()!,
-                a.GetProperty("size").GetInt64(),
-                digest[DigestPrefix.Length..].ToLowerInvariant(),
-                new Uri(a.GetProperty("browser_download_url").GetString()!)));
         }
 
         return list;
+    }
+
+    internal static ReleaseAsset? ParseAsset(JsonElement a)
+    {
+        if (a.GetProperty("digest").ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        var digest = a.GetProperty("digest").GetString()!;
+        if (!digest.StartsWith(DigestPrefix, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return new ReleaseAsset(
+            a.GetProperty("name").GetString()!,
+            a.GetProperty("size").GetInt64(),
+            digest[DigestPrefix.Length..].ToLowerInvariant(),
+            new Uri(a.GetProperty("browser_download_url").GetString()!));
     }
 
     private static ReleaseAsset? FindAsset(List<ReleaseAsset> assets, string name) =>

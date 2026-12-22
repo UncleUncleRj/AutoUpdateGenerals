@@ -56,6 +56,13 @@ All checked on 2026-12-20 against the live API and the owner's installs.
   Zero Hour only: `generalszh.exe`, `W3DViewZH.exe`, `WorldBuilderZH.exe`, `wdump.exe`. Each has a `.pdb` of the
   same name. Older zips were not opened and may differ.
 - Unauthenticated GitHub API calls are limited to 60 an hour per IP address.
+- **The app's own releases** are on [UncleUncleRj/AutoUpdateGenerals](https://github.com/UncleUncleRj/AutoUpdateGenerals/releases),
+  tagged `v<major>.<minor>.<patch>` (the first is `v1.0.0`). Each has one asset, `AutoUpdateGenerals.App.exe`
+  (about 62 MB, the self-contained single-file publish), with `size` and `digest` like the game assets.
+  `GET /repos/UncleUncleRj/AutoUpdateGenerals/releases/latest` returns the newest one that is not a draft or
+  pre-release.
+- **Windows lets a running exe be renamed but not overwritten or deleted.** The renamed file can be deleted once
+  its process has exited.
 
 ## Goals
 
@@ -68,7 +75,8 @@ All checked on 2026-12-20 against the live API and the owner's installs.
 ## Non-goals
 
 - Updating without a click, running in the tray, or checking on a schedule.
-- Updating the updater itself.
+- Replacing the updater itself without a click. It downloads its own update by itself, but swaps it in only on
+  Apply & Restart.
 - Managing mods, or passing launch options to the game.
 - Backing up or rolling back files. (Going back to an older release is done by choosing it in the list.)
 - Waiting for Steam's integrity check to finish, or reporting its result. Steam shows that itself.
@@ -302,6 +310,77 @@ The status indicator is a small coloured dot with a short text, beside the Re-ch
 | Uninstalled | amber | the Steam message from the section above, until the next check |
 | Error | red | the message |
 
+### Updating the app itself
+
+The app's version is the `<Version>` in `AutoUpdateGenerals.App.csproj`. A release of the app is tagged
+`v` plus that version, so the two must be raised together.
+
+**Check.** Once at startup, off the window's thread, the app calls `releases/latest` on its own repository (one
+call, with the same generic `User-Agent`). It offers an update when all of these hold:
+
+- the tag reads `v<major>.<minor>.<patch>` (the `v` may be missing) and that version is later than the running
+  one, comparing major, minor and patch;
+- the release has an asset named `AutoUpdateGenerals.App.exe` with a size and a SHA-256 digest;
+- the app is running as the published single exe. A build run from the source tree (`dotnet run`, or any exe with
+  `AutoUpdateGenerals.App.dll` beside it) never offers an update.
+
+Anything else, including no network, a rate limit or unexpected JSON, shows nothing and is not reported.
+
+**Download.** When an update is offered, it starts downloading at once, to
+`%LocalAppData%\AutoUpdateGenerals\app-update\<tag>\AutoUpdateGenerals.App.exe`, through the same downloader as
+the game zips: written as `.part`, verified against the size and SHA-256, a 60-second stall stops it. A verified
+file left from an earlier run is used again without downloading. Leftover `.part` files there are deleted at
+startup, and so is any downloaded update whose version is not later than the running one.
+
+**Apply & Restart.** The button can be pressed at any time once the update is offered.
+
+- While the download is still running, pressing it shows a small spinning ring in the button and the app waits.
+  The update is applied as soon as the download is verified. Pressing it again while it waits does nothing.
+- If the download fails, the button is disabled and the strip says so (below). Restarting the app tries again.
+- Applying swaps the exe first, off the window's thread, so a failure leaves the rows working:
+  1. Check the downloaded file against the size and SHA-256 again. Stop if it differs.
+  2. Delete `<exe>.old` beside the running exe if it is there, then rename the running exe to `<exe>.old`.
+  3. Copy the downloaded file to the running exe's path. If that fails, rename `<exe>.old` back and stop.
+  4. Close the window the way closing it by hand does: game downloads are cancelled, and a running install or
+     uninstall is allowed to finish.
+  5. Once the window has closed, start the new exe with the same command-line arguments (so `--settings` carries
+     over). If it cannot be started, nothing more is done: the swapped exe runs the next time the app is opened.
+  6. The new copy deletes `<exe>.old` at startup, retrying for a few seconds while the old process exits, and
+     leaving it for the next start if it still cannot. It also deletes the downloaded update.
+- A failure in steps 1 to 3 stops before the app closes, leaves the running exe in place, and shows the error in the strip. A
+  folder that cannot be written says: "Auto Updater could not be updated: its folder cannot be written. Move the
+  app to a folder you can write to, or download the new version from GitHub."
+
+**The update strip.** It sits at the top right of the window, above the Generals row, right-aligned with the row's
+end. When no update is offered it takes no space and the window looks as before. When one is offered it appears
+and the window grows to fit it, then stays fixed at that height.
+
+```
+                                                     ┃ Downloading Auto Updater version 1.1.0   [▓▓▓▓▓▓▓░░░░░]  [ ◜ Apply & Restart ]
+┌ Generals plate ──────────────────────────────────────────────────────────────────────────────────────────────────────┐
+```
+
+- One plate in the row plates' colour, with a thin line border, and a 2 px brass bar down its left edge. The bar
+  is the same mark that the release list uses for an item.
+- Text, then gauge, then button, left to right, centred vertically. The text always names "Auto Updater", so it
+  is not mistaken for news about the game builds.
+- The gauge is a slim dark well (about 160 by 6 px) with the release box's fill: green with a lime leading edge,
+  easing to each new value.
+- The button is the green action button. While it waits for the download, a 12 px ring sits to the left of its
+  text: a dim full circle with a quarter-arc in the button's text colour (lime would be lost on the green), turning
+  once a second. With Windows animations off the arc stands still.
+
+| State | Text | Gauge | Button |
+|---|---|---|---|
+| Downloading | "Downloading Auto Updater version 1.1.0" | fills 0 to 100% | "Apply & Restart", enabled |
+| Waiting to apply | "Downloading Auto Updater version 1.1.0" | fills | ring + "Apply & Restart", ignores clicks |
+| Ready | "Auto Updater version 1.1.0 is ready" | full | "Apply & Restart", enabled |
+| Applying | "Restarting Auto Updater…" | full | ring + "Apply & Restart", ignores clicks |
+| Download failed | "Auto Updater version 1.1.0 could not be downloaded. Restart the app to try again." in red | hidden | disabled |
+| Apply failed | the error, starting "Auto Updater could not be updated:", in red | full | "Apply & Restart", enabled (tries again) |
+
+Automation ids: `AppUpdate.Status`, `AppUpdate.Progress`, `AppUpdate.Apply`.
+
 ### Window
 
 Fixed height, wide (1440 px by default, never narrower than 1320 px), resizable in width only. It always opens in
@@ -358,6 +437,11 @@ Core is tested without the network or a real game folder:
   untouched, a recorded retail name or path ignored, locked exe reported with nothing removed, game exe last)
 - finding the Steam app id in a temporary `steamapps` layout, and the three Steam outcomes through a fake launcher
 - what Play starts (each row of its table)
+- the app-update decision (tag forms, older, equal and later versions, a missing or unverified asset, a source-tree
+  build) and its JSON parsing through a stub HTTP handler
+- the exe swap against a temporary folder (new file in place and `.old` beside it, a stale `.old` replaced, a
+  failed copy puts the old exe back, a mismatched download is refused before anything is renamed, `.old` cleaned
+  up at the next start)
 
 The window itself is checked by running the app against the real folders.
 

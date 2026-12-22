@@ -12,13 +12,16 @@ public sealed class MainViewModel
 
     public MainViewModel(
         ReleaseFeed feed, UpdateService updates, DownloadStore downloads, SettingsStore settingsStore,
-        Func<string?> pickFolder, Action<PlayTarget> startGame)
+        AppUpdateViewModel appUpdate, Func<string?> pickFolder, Action<PlayTarget> startGame)
     {
+        AppUpdate = appUpdate;
         _downloads = downloads;
         _settingsStore = settingsStore;
         Generals = new GameRowViewModel(GameDefinition.Generals, feed, updates, settingsStore, _settings, pickFolder, startGame);
         ZeroHour = new GameRowViewModel(GameDefinition.ZeroHour, feed, updates, settingsStore, _settings, pickFolder, startGame);
     }
+
+    public AppUpdateViewModel AppUpdate { get; }
 
     public GameRowViewModel Generals { get; }
 
@@ -32,6 +35,7 @@ public sealed class MainViewModel
     {
         Generals.BeginShutdown();
         ZeroHour.BeginShutdown();
+        AppUpdate.BeginShutdown();
         return IsAnyOperationRunning;
     }
 
@@ -39,9 +43,13 @@ public sealed class MainViewModel
 
     public Task WhenIdleAsync() => Task.WhenAll(Generals.WhenIdleAsync(), ZeroHour.WhenIdleAsync());
 
-    /// <summary>Clears leftover partial downloads, loads the settings and folders, then checks both rows at once.</summary>
+    /// <summary>
+    /// Starts the app's own update check, clears leftover partial downloads, loads the settings and folders, then
+    /// checks both rows at once.
+    /// </summary>
     public async Task StartAsync()
     {
+        _ = AppUpdate.StartAsync();
         try
         {
             var start = await Task.Run(() =>

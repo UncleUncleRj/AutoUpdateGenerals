@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Threading;
 
 namespace AutoUpdateGenerals.App;
 
@@ -45,8 +46,33 @@ public partial class MainWindow : Window
     /// <summary>The height fits the rows; once measured it is fixed, so only the width can be resized.</summary>
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        FixHeight();
+        if (DataContext is MainViewModel main)
+        {
+            main.AppUpdate.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(AppUpdateViewModel.IsVisible))
+                {
+                    RefitHeight();
+                }
+            };
+        }
+    }
+
+    private void FixHeight()
+    {
         MinHeight = ActualHeight;
         MaxHeight = ActualHeight;
+    }
+
+    /// <summary>The update strip appeared or went away: let the height fit the content again, then fix it.</summary>
+    private void RefitHeight()
+    {
+        MinHeight = 0;
+        MaxHeight = double.PositiveInfinity;
+        SizeToContent = SizeToContent.Manual;
+        SizeToContent = SizeToContent.Height;
+        Dispatcher.InvokeAsync(FixHeight, DispatcherPriority.Loaded);
     }
 
     /// <summary>

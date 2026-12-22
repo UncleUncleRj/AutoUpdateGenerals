@@ -15,6 +15,89 @@
         Loaded="OnLoaded"
         Closing="OnClosing">
     <StackPanel Margin="14">
+        <Border HorizontalAlignment="Right"
+                Margin="0,0,0,10"
+                Background="{StaticResource PlateBrush}"
+                BorderBrush="{StaticResource LineBrush}"
+                BorderThickness="1"
+                CornerRadius="2"
+                DataContext="{Binding AppUpdate}">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsVisible}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Grid>
+                <Rectangle Width="2" HorizontalAlignment="Left" Fill="{StaticResource BrassBrush}" />
+                <StackPanel Orientation="Horizontal" Margin="16,6,6,6">
+                    <TextBlock VerticalAlignment="Center"
+                               FontSize="13"
+                               TextWrapping="Wrap"
+                               MaxWidth="760"
+                               Text="{Binding Text}"
+                               AutomationProperties.AutomationId="AppUpdate.Status">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{StaticResource PaperBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsAlarm}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource AlarmBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Border Width="160"
+                            Height="6"
+                            Margin="14,0,0,0"
+                            VerticalAlignment="Center"
+                            Background="{StaticResource WellBrush}"
+                            BorderBrush="{StaticResource LineBrush}"
+                            BorderThickness="1">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsGaugeVisible}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <local:GlideBar Style="{StaticResource ReleaseBoxFill}"
+                                        Value="{Binding Progress, Mode=OneWay}"
+                                        AutomationProperties.AutomationId="AppUpdate.Progress" />
+                    </Border>
+                    <Button Style="{StaticResource ActionButton}"
+                            Margin="14,0,0,0"
+                            Command="{Binding ApplyCommand}"
+                            AutomationProperties.AutomationId="AppUpdate.Apply"
+                            AutomationProperties.Name="Apply &amp; Restart">
+                        <StackPanel Orientation="Horizontal">
+                            <local:SpinnerRing Margin="0,0,8,0"
+                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
+                                <local:SpinnerRing.Style>
+                                    <Style TargetType="local:SpinnerRing" BasedOn="{StaticResource {x:Type local:SpinnerRing}}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSpinning}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </local:SpinnerRing.Style>
+                            </local:SpinnerRing>
+                            <TextBlock VerticalAlignment="Center" Text="Apply &amp; Restart" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
         <local:GameRowView DataContext="{Binding Generals}" />
         <local:GameRowView DataContext="{Binding ZeroHour}" Margin="0,10,0,0" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">

@@ -27,6 +27,8 @@ Each game has one row.
 - **Re-check:** looks for new releases and reads the installed build again.
 - **Uninstall:** removes the community files, then asks Steam to verify the game files so the originals are
   put back. Click it, then click again while it reads "Confirm?" to go ahead.
+- **Auto Updater update:** when a new version of this app is out, a strip appears at the top right. It
+  downloads the new version by itself; **Apply & Restart** switches to it.
 - **Play Generals** and **Play Zero Hour:** start the community build of each game, or the original game when
   no community build is installed.
 
@@ -45,6 +47,8 @@ You will need to restore them from your own copy of the game.
 - Writes only the files that are in the release zip into the game folder.
 - Keeps its settings in `%AppData%\AutoUpdateGenerals` and its downloads and a list of installed files in
   `%LocalAppData%\AutoUpdateGenerals`.
+- Checks this app's own GitHub releases once at startup, and keeps a downloaded update of itself in
+  `%LocalAppData%\AutoUpdateGenerals\app-update`.
 - Sends nothing about you anywhere.
 
 ## Building from source
@@ -62,6 +66,12 @@ To make the single exe:
 ```powershell
 dotnet publish AutoUpdateGenerals.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=embedded -o publish/standalone
 ```
+
+### Making a release
+
+Raise `<Version>` in `AutoUpdateGenerals.App.csproj`, publish the single exe with the command above, tag the
+release `v<Version>` (for example `v1.2.0`) and attach the exe as `AutoUpdateGenerals.App.exe`. Running copies
+offer that release as an update.
 
 How the app behaves is described in [docs/design.md](docs/design.md).
 

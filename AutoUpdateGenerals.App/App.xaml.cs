@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Diagnostics;
 using System.Net.Http;
@@ -13,10 +14,13 @@ public partial class App : Application
 
     private HttpClient? _apiHttp;
     private HttpClient? _downloadHttp;
+    private string[] _arguments = [];
+    private bool _restartAfterExit;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        _arguments = e.Args;
 
         string settingsFile = AppPaths.DefaultSettingsFile;
         int option = Array.IndexOf(e.Args, "--settings");
@@ -49,7 +53,15 @@ public partial class App : Application
             new Uninstaller(recorded),
             new SteamIntegrity(OpenAddress));
 
-        var main = new MainViewModel(feed, updates, store, new SettingsStore(settingsFile), PickFolder, StartGame);
+        var appUpdater = new AppUpdater(
+            new AppUpdateClient(_apiHttp),
+            new Downloader(_downloadHttp, new DownloadStore(AppPaths.AppUpdateFolder)),
+            AppPaths.AppUpdateFolder,
+            typeof(App).Assembly.GetName().Version ?? new Version(0, 0, 0),
+            Environment.ProcessPath);
+        var appUpdate = new AppUpdateViewModel(appUpdater, RestartAfterClose);
+
+        var main = new MainViewModel(feed, updates, store, new SettingsStore(settingsFile), appUpdate, PickFolder, StartGame);
         var window = new MainWindow { DataContext = main };
         window.Show();
         _ = main.StartAsync();
@@ -60,6 +72,42 @@ public partial class App : Application
         _apiHttp?.Dispose();
         _downloadHttp?.Dispose();
         base.OnExit(e);
+        if (_restartAfterExit)
+        {
+            StartNewCopy();
+        }
+    }
+
+    /// <summary>Closes the window the way closing it by hand does; the new exe starts once the app has exited.</summary>
+    private void RestartAfterClose()
+    {
+        _restartAfterExit = true;
+        MainWindow?.Close();
+    }
+
+    /// <summary>Starts the exe again with the same arguments. If that fails the swapped exe runs the next time the app is opened.</summary>
+    private void StartNewCopy()
+    {
+        string? exe = Environment.ProcessPath;
+        if (exe is null)
+        {
+            return;
+        }
+
+        var info = new ProcessStartInfo(exe) { UseShellExecute = false };
+        foreach (string argument in _arguments)
+        {
+            info.ArgumentList.Add(argument);
+        }
+
+        try
+        {
+            Process.Start(info)?.Dispose();
+        }
+        catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException)
+        {
+            // Nothing more to do: the new exe is already in place.
+        }
     }
 
     private static string? PickFolder()

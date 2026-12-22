@@ -4,7 +4,7 @@ Starts the app, waits for both rows to finish checking, optionally operates one 
 shows, and closes the window.
 
 .DESCRIPTION
-Reads the window through UI Automation. Without -Click it clicks nothing. Each line is "<automation id> = <text>":
+Reads the window through UI Automation. Without -Click it clicks nothing. Each line is "<automation id> = <text>" (the app's own update strip adds AppUpdate.Status, AppUpdate.Progress and AppUpdate.Apply, or "AppUpdate = (hidden)" when there is none):
 for Releases the selected item's text, for NewVersion "(hidden)" when it is not on screen, and a disabled
 button has " (disabled)" after its text. It closes only the process it started.
 
@@ -50,6 +50,7 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 
 $checking = "Checking$([char]0x2026)"
 $games = 'Generals', 'ZeroHour'
+$appUpdateParts = 'Status', 'Progress', 'Apply'
 $parts = 'Folder', 'Browse', 'Releases', 'NewVersion', 'Recheck', 'Status', 'Installed', 'Action', 'Uninstall', 'Play'
 
 function Get-ElementsById([System.Windows.Automation.AutomationElement]$window) {
@@ -77,6 +78,13 @@ function Get-ReleaseText([System.Windows.Automation.AutomationElement]$combo) {
 
 function Get-DisplayText([string]$id, [System.Windows.Automation.AutomationElement]$element) {
     if ($id -like '*.Releases') { return Get-ReleaseText $element }
+    if ($id -eq 'AppUpdate.Progress') {
+        $pattern = $null
+        if ($element.TryGetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern, [ref]$pattern)) {
+            return '{0:P0}' -f ($pattern.Current.Value / $pattern.Current.Maximum)
+        }
+        return $element.Current.Name
+    }
     $text = $element.Current.Name
     if ($id -like '*.NewVersion') {
         if ($element.Current.IsOffscreen) { return '(hidden)' }
@@ -152,6 +160,17 @@ function Write-Lines([System.Windows.Automation.AutomationElement]$window) {
                 $text = '(not found)'
             }
             "$id = $text".TrimEnd()
+        }
+    }
+
+    $update = $appUpdateParts | Where-Object { $byId.ContainsKey("AppUpdate.$_") }
+    if (-not $update) {
+        'AppUpdate = (hidden)'
+    }
+    else {
+        foreach ($part in $appUpdateParts) {
+            $id = "AppUpdate.$part"
+            if ($byId.ContainsKey($id)) { "$id = $(Get-DisplayText $id $byId[$id])".TrimEnd() }
         }
     }
 }

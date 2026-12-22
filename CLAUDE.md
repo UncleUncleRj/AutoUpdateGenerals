@@ -29,13 +29,17 @@ How Core fits together: `InstallDetector` reads a game folder (`CommitScanner` f
 `ReleaseFeed` shares one `GitHubClient` fetch between both rows. `UpdateRules` holds every decision and every
 status and button text, as pure functions. `Downloader` and `DownloadStore` fetch and verify a zip. `Installer`
 and `Uninstaller` change the game folder. `UpdateService` chains them and detects again afterwards.
+The app's own update: `AppUpdateClient` reads the app's latest release, `AppUpdateRules` decides what is offered and
+what the strip says, `ExeSwapper` replaces the running exe with a verified download, and `AppUpdater` chains them.
 
 How App fits together: `MainViewModel` owns two `GameRowViewModel`s (Generals, Zero Hour) and the startup that fills
 them in. A row view model owns everything its row does: check, download, install, re-install, uninstall (with its
 three-second confirm countdown) and Play. It calls `UpdateService` on a background thread and changes its own
 properties only on the UI thread. `GameRowView` is the one row layout, used twice. The release box is a restyled
-`ComboBox` (`ReleaseBox` in `App.xaml`) with a progress bar behind its text; `Progress` sets the fill. Closing the
-window cancels downloads and waits for a running install or uninstall to finish.
+`ComboBox` (`ReleaseBox` in `App.xaml`) with a progress bar behind its text; `Progress` sets the fill.
+`AppUpdateViewModel` drives the update strip at the top right (check, download, Apply & Restart; `App.xaml.cs` starts
+the new exe after the window has closed). Closing the window cancels downloads and waits for a running install or
+uninstall to finish.
 
 ## Commands
 
@@ -99,6 +103,8 @@ Checked against the live GitHub API and real installs on 2026-12-20. These are n
 - Windows file version info cannot be used: builds before December 2026 have none.
 - A release's `created_at` is its tag's commit time; `published_at` is the upload time.
 - `releases?per_page=100` and `tags?per_page=100` together give every release's tag, hash and assets in two calls.
+- The app's own releases are in `UncleUncleRj/AutoUpdateGenerals`, tagged `v<major>.<minor>.<patch>`, with one
+  asset `AutoUpdateGenerals.App.exe`. `<Version>` in `AutoUpdateGenerals.App.csproj` must equal the tag.
 - Install folders are in the 32-bit view of `HKLM`, value `InstallPath`, under
   `SOFTWARE\Electronic Arts\EA Games\Generals` and
   `SOFTWARE\Electronic Arts\EA Games\Command and Conquer Generals Zero Hour`.
